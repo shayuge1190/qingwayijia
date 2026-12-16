@@ -61,6 +61,15 @@ static func thick_line(ci: CanvasItem, a: Vector2, b: Vector2, color: Color, wid
 	ci.draw_circle(b, width * 0.5, color, true, -1.0, true)
 
 
+## 竖直渐变填充（天空用）
+static func vgradient(ci: CanvasItem, rect: Rect2, top: Color, bottom: Color) -> void:
+	var pts := PackedVector2Array([
+		rect.position, Vector2(rect.end.x, rect.position.y),
+		rect.end, Vector2(rect.position.x, rect.end.y)])
+	var cols := PackedColorArray([top, top, bottom, bottom])
+	ci.draw_polygon(pts, cols)
+
+
 ## 一排三角刺（荆棘坑）
 static func spikes(ci: CanvasItem, rect: Rect2, color: Color, spike_w := 20.0, spike_h := 18.0) -> void:
 	var count := maxi(1, int(rect.size.x / spike_w))

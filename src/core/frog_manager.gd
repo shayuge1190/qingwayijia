@@ -54,6 +54,9 @@ func _physics_process(delta: float) -> void:
 	# 4) 移动完重新判定支撑，并把乘客吸附到载体头顶
 	_reseat()
 
+	# 5) 蛙与蛙互相推开（并排时不能重叠/穿过；叠在一起的不横推）
+	_separate_frogs()
+
 
 ## 没有载体（或载体非蛙）的先走，其乘客后走
 func _carry_order() -> Array[Frog]:
@@ -105,6 +108,36 @@ func _reseat() -> void:
 			_support[f] = best
 		else:
 			_support[f] = null
+
+
+## 并排的蛙互相推开，做出“青蛙碰撞”。用 move_and_collide 推，撞到墙会停，不会把蛙挤进墙里。
+## 叠罗汉（一只踩在另一只头上）的那一对跳过，免得把下面的蛙横着推跑。
+func _separate_frogs() -> void:
+	var min_x := Frog.RADIUS_X * 2.0 - 8.0
+	var min_y := Frog.RADIUS_Y * 1.5
+	for i in frogs.size():
+		for j in range(i + 1, frogs.size()):
+			var a := frogs[i]
+			var b := frogs[j]
+			if not a.active or not b.active:
+				continue
+			if a.external_lock or b.external_lock:
+				continue                       # 拔河/被吞时位置另有系统控制
+			if _support.get(a) == b or _support.get(b) == a:
+				continue                       # 正叠着，不横推
+			var dx := b.global_position.x - a.global_position.x
+			var dy := b.global_position.y - a.global_position.y
+			if absf(dx) >= min_x or absf(dy) >= min_y:
+				continue
+			var overlap := min_x - absf(dx)
+			if overlap <= 0.0:
+				continue
+			var dir := signf(dx)
+			if dir == 0.0:
+				dir = 1.0 if i < j else -1.0
+			var push := overlap * 0.5 + 0.5
+			a.move_and_collide(Vector2(-dir * push, 0.0))
+			b.move_and_collide(Vector2(dir * push, 0.0))
 
 
 ## 全体活跃青蛙的包围盒（镜头用）

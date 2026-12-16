@@ -11,6 +11,7 @@ const INK := Color("2e2a3a")
 const MOUTH_INNER := Color("c9405a")
 const TONGUE := Color("ff5c7a")
 const SHADOW := Color(0.18, 0.16, 0.23, 0.18)
+const CHEEK := Color(1.0, 0.45, 0.5, 0.33)
 
 # 四只青蛙：身体色 / 肚皮色
 const FROG_BODY := [Color("6cc95a"), Color("ff8fb6"), Color("55aef0"), Color("a57bea")]
@@ -26,6 +27,16 @@ const FOREST_GRASS := Color("7cc96a")
 const FOREST_WOOD := Color("c9905a")
 const FOREST_STONE := Color("9aa6b4")     # 舌头粘不住的石头
 const FOREST_LOG := Color("a8744a")
+
+# 背景（天空渐变 / 远近山丘 / 树 / 太阳 / 云）
+const FOREST_SKY_TOP := Color("bfe6f0")
+const FOREST_SKY_BOT := Color("eef8e2")
+const FOREST_HILL_FAR := Color("a9d9a0")
+const FOREST_HILL_NEAR := Color("86c777")
+const FOREST_TREE := Color("5fb257")
+const FOREST_TREE_DARK := Color("4c9a47")
+const SUN := Color("fff0a8")
+const CLOUD := Color("fbffff")
 const DOOR := Color("f0a43a")
 const SWITCH_OFF := Color("f6c945")
 const SWITCH_ON := Color("8fd16a")
@@ -57,3 +68,7 @@ static func frog_color(kind: int) -> Color:
 
 static func darker(c: Color, amount := 0.25) -> Color:
 	return c.darkened(amount)
+
+
+static func lighter(c: Color, amount := 0.2) -> Color:
+	return c.lightened(amount)

@@ -20,6 +20,10 @@ var _won := false
 
 
 func _ready() -> void:
+	var scenery := ScenicBackground.new()
+	scenery.name = "ScenicBackground"
+	add_child(scenery)
+
 	world = Node2D.new()
 	world.name = "World"
 	add_child(world)
