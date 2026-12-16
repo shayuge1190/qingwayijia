@@ -8,9 +8,11 @@ const MIN_LAUNCH := 560.0
 const MAX_LAUNCH := 1180.0
 const BOUNCE_MIN := 540.0
 const BOUNCE_MAX := 1150.0
+const FULL_HOLD := 2.0            # 蓄满后最多再憋这么久就自动跳走，不能无限憋着
 
 var charging := false
 var charge := 0.0
+var _full_timer := 0.0
 
 
 func tick(delta: float) -> void:
@@ -26,11 +28,17 @@ func tick(delta: float) -> void:
 		var t := charge / MAX_CHARGE
 		frog.squash = Vector2(1.0 + 0.5 * t, 1.0 - 0.42 * t)   # 压扁
 		_try_bounce_riders()
+		# 蓄满后开始倒计时，憋太久自动弹射
+		if charge >= MAX_CHARGE:
+			_full_timer += delta
+			if _full_timer >= FULL_HOLD:
+				_release()
 	elif charging and not frog.input.ability_held:
 		_release()
 	else:
 		charging = false
 		charge = 0.0
+		_full_timer = 0.0
 
 
 func _release() -> void:
@@ -44,12 +52,14 @@ func _release() -> void:
 	frog.control_scale = 1.0
 	charging = false
 	charge = 0.0
+	_full_timer = 0.0
 	Sfx.play("perfect", 0.8)
 
 
 func _cancel() -> void:
 	charging = false
 	charge = 0.0
+	_full_timer = 0.0
 	frog.control_scale = 1.0
 
 
@@ -73,5 +83,7 @@ func is_busy() -> bool:
 
 func status_text() -> String:
 	if charging:
+		if charge >= MAX_CHARGE:
+			return "蓄满！%.1fs 后自动跳走（队友快踩头）" % maxf(0.0, FULL_HOLD - _full_timer)
 		return "蓄力 %d%%（松开远跳；队友可踩头弹飞）" % int(charge / MAX_CHARGE * 100.0)
 	return "长按 能力：蓄力远跳 / 当蹦床"

@@ -4,8 +4,9 @@ extends Ability
 
 const REACH := 58.0
 const HOLD_TIME := 4.5
-const SPIT_FROG := 980.0
-const SPIT_PROP := 1250.0
+const SPIT_FROG := 1150.0
+const SPIT_PROP := 1450.0
+const SPIT_TOSS := 0.6          # 被吐出的蛙保留冲量飞一段距离
 
 var held: Node2D              # 嘴里的东西（Frog 或 RigidBody2D）
 var _time_left := 0.0
@@ -93,7 +94,7 @@ func _spit(gentle := false) -> void:
 	if not is_instance_valid(held):
 		held = null
 		return
-	var dir := frog.input.aim_or(Vector2(frog.facing, -0.35))
+	var dir := frog.input.aim_or(Vector2(frog.facing, -0.28))
 	if gentle:
 		dir = Vector2(frog.facing * 0.3, -0.2)
 	var node := held
@@ -105,8 +106,8 @@ func _spit(gentle := false) -> void:
 		var f := node as Frog
 		f.set_swallowed(false)
 		f.external_lock = false
-		f.global_position = _mouth_world() + dir * 20.0
-		f.launch(dir.normalized() * SPIT_FROG * maxf(0.4, power))
+		f.global_position = _mouth_world() + dir * 22.0
+		f.launch(dir.normalized() * SPIT_FROG * maxf(0.4, power), SPIT_TOSS if not gentle else 0.2)
 	else:
 		var rb := node as RigidBody2D
 		if rb:

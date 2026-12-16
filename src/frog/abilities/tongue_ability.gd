@@ -1,23 +1,33 @@
 class_name TongueAbility
 extends Ability
-## 绿爸：长按伸舌头。
+## 绿爸：长按【蓄力】，按得越久舌头射得越远（蓄力时有一条预览线显示能到多远）；
+## 松手才把舌头弹出去，打到东西就处理，然后收回 —— 不会一直挂在外面。
 ##  - 粘到可粘的墙/固定物 → 把自己拉过去（抓钩）
-##  - 粘到同伴 → 开始拔河
+##  - 粘到同伴 → 拔河（谁赢把谁拉过来）
 ##  - 粘到道具（球）→ 把球拽向自己
 
-enum State { IDLE, SHOOT, STICK_WORLD, STICK_PROP, TUG }
+enum State { IDLE, CHARGE, EXTEND, STICK_WORLD, STICK_PROP, TUG, RETRACT }
 
-const MAX_LEN := 190.0
-const SHOOT_SPEED := 1400.0
-const PULL_ACCEL := 2600.0
-const PULL_MAX := 820.0
+const MIN_LEN := 110.0           # 最短射程（点一下）
+const MAX_LEN := 360.0           # 蓄满射程（比以前长很多）
+const CHARGE_TIME := 0.7         # 蓄满需要的时间
+const EXTEND_SPEED := 1700.0
+const RETRACT_SPEED := 1500.0
+const PULL_ACCEL := 2900.0
+const PULL_MAX := 920.0
 const ARRIVE := 30.0
+const PROP_PULL_TIME := 1.2
+const STICK_TIMEOUT := 1.8
 
 var state := State.IDLE
+var charge := 0.0
 var _len := 0.0
+var _target_len := 0.0
 var _dir := Vector2.RIGHT
+var _aim := Vector2.RIGHT
 var _anchor := Vector2.ZERO
 var _hit_prop: Node2D
+var _timer := 0.0
 var tug: TugContest
 
 
@@ -27,109 +37,119 @@ func _on_setup() -> void:
 
 func tick(delta: float) -> void:
 	if frog.external_lock and state != State.TUG:
-		_reset()
+		_hard_reset()
 		return
 
 	match state:
 		State.IDLE:
 			if frog.input.ability_pressed:
-				_begin_shoot()
-		State.SHOOT:
-			_shooting(delta)
+				state = State.CHARGE
+				charge = 0.0
+		State.CHARGE:
+			charge = minf(1.0, charge + delta / CHARGE_TIME)
+			_aim = frog.input.aim_or(Vector2(frog.facing, -0.12))
+			frog.mouth_open = 0.3 + 0.35 * charge
+			if not frog.input.ability_held:
+				_fire()
+		State.EXTEND:
+			_extending(delta)
 		State.STICK_WORLD:
 			_pull_self(delta)
-			if not frog.input.ability_held:
-				_reset()
 		State.STICK_PROP:
 			_pull_prop(delta)
-			if not frog.input.ability_held:
-				_reset()
 		State.TUG:
 			if tug:
+				_anchor = tug.target.global_position     # 舌头跟着被粘的蛙（含被拉过来时）
+				_len = _mouth_world().distance_to(_anchor)
 				tug.tick(delta)
 				if tug.finished:
 					tug = null
-					_reset()
+					state = State.RETRACT
+		State.RETRACT:
+			frog.mouth_open = 0.6
+			_len = maxf(0.0, _len - RETRACT_SPEED * delta)
+			if _len <= 1.0:
+				_hard_reset()
 	queue_redraw()
 
 
-func _begin_shoot() -> void:
-	state = State.SHOOT
+func _fire() -> void:
+	state = State.EXTEND
+	_dir = _aim.normalized()
+	_target_len = lerpf(MIN_LEN, MAX_LEN, charge)
 	_len = 0.0
-	_dir = frog.input.aim_or(Vector2(frog.facing, -0.15))
 	frog.mouth_open = 1.0
+	Sfx.play("beat", 1.3)
 
 
-func _shooting(delta: float) -> void:
+func _extending(delta: float) -> void:
 	frog.mouth_open = 1.0
-	if not frog.input.ability_held:
-		_reset()
-		return
-	_len = minf(MAX_LEN, _len + SHOOT_SPEED * delta)
+	_len = minf(_target_len, _len + EXTEND_SPEED * delta)
 	var from := _mouth_world()
-	var to := from + _dir * _len
-	var hit := _raycast(from, to)
-	if hit.is_empty():
-		if _len >= MAX_LEN:
-			pass  # 够不着，保持伸长，松手收回
-		return
+	var hit := _raycast(from, from + _dir * _len)
+	if not hit.is_empty():
+		_on_hit(from, hit)
+	elif _len >= _target_len:
+		state = State.RETRACT
+
+
+func _on_hit(from: Vector2, hit: Dictionary) -> void:
 	var collider: Object = hit.collider
 	_anchor = hit.position
 	_len = from.distance_to(_anchor)
+	_timer = 0.0
 	if collider is Frog:
-		_start_tug(collider)
+		state = State.TUG
+		tug = TugContest.new()
+		tug.start(frog, collider)
 	elif (collider as Node).is_in_group("props"):
-		_hit_prop = collider
+		_hit_prop = collider as Node2D
+		_timer = PROP_PULL_TIME
 		state = State.STICK_PROP
+	elif _is_sticky(collider):
+		state = State.STICK_WORLD
 	else:
-		if _is_sticky(collider):
-			state = State.STICK_WORLD
-		else:
-			# 不可粘（光滑石头）：弹回
-			_reset()
-			Sfx.play("miss", 1.2)
+		state = State.RETRACT      # 光滑石头：弹回
+		Sfx.play("miss", 1.2)
 
 
 func _pull_self(delta: float) -> void:
 	frog.control_scale = 0.15
-	frog.mouth_open = 1.0
-	var to_anchor := _anchor - _mouth_world()
-	if to_anchor.length() <= ARRIVE:
-		frog.velocity *= 0.6
-		return
-	var dir := to_anchor.normalized()
-	frog.velocity = frog.velocity.move_toward(dir * PULL_MAX, PULL_ACCEL * delta)
 	frog.gravity_scale = 0.15
+	frog.mouth_open = 1.0
+	_timer += delta
+	var to_anchor := _anchor - _mouth_world()
+	_len = _mouth_world().distance_to(_anchor)
+	if to_anchor.length() <= ARRIVE or _timer >= STICK_TIMEOUT:
+		frog.velocity *= 0.5
+		frog.gravity_scale = 1.0
+		frog.control_scale = 1.0
+		state = State.RETRACT
+		return
+	frog.velocity = frog.velocity.move_toward(to_anchor.normalized() * PULL_MAX, PULL_ACCEL * delta)
 
 
 func _pull_prop(delta: float) -> void:
 	frog.mouth_open = 1.0
-	if not is_instance_valid(_hit_prop):
-		_reset()
+	_timer -= delta
+	if not is_instance_valid(_hit_prop) or _timer <= 0.0:
+		state = State.RETRACT
 		return
 	var body := _hit_prop as RigidBody2D
 	if body:
-		var dir := (_mouth_world() - body.global_position)
-		if dir.length() < ARRIVE:
+		var to_mouth := _mouth_world() - body.global_position
+		if to_mouth.length() < ARRIVE + 10.0:
 			body.linear_velocity *= 0.5
-		else:
-			body.apply_central_force(dir.normalized() * 2400.0)
+			state = State.RETRACT
+			return
+		body.apply_central_force(to_mouth.normalized() * 2600.0)
 		_anchor = body.global_position
+		_len = _mouth_world().distance_to(_anchor)
 
 
-func _start_tug(other: Frog) -> void:
-	state = State.TUG
-	tug = TugContest.new()
-	tug.start(frog, other)
-
-
-func post_move(_delta: float) -> void:
-	if state == State.STICK_WORLD and frog.global_position.distance_to(_anchor) <= ARRIVE + 6.0:
-		frog.gravity_scale = 1.0
-
-
-func _reset() -> void:
+func _hard_reset() -> void:
 	state = State.IDLE
+	charge = 0.0
 	_len = 0.0
 	_hit_prop = null
 	frog.control_scale = 1.0
@@ -142,11 +162,12 @@ func is_busy() -> bool:
 
 func status_text() -> String:
 	match state:
-		State.TUG: return "拔河！跟着节拍按 跳"
-		State.STICK_WORLD: return "被拉过去…"
-		State.STICK_PROP: return "拽住了！"
-		State.SHOOT: return "伸舌头…"
-		_: return "长按 能力：吐舌头（粘墙拉过去 / 粘同伴拔河）"
+		State.CHARGE: return "蓄力中…（按得越久舌头越长，松手射出）"
+		State.TUG: return "拔河！跟着节拍按 跳（赢了把对方拉过来）"
+		State.STICK_WORLD: return "勾住了，被拉过去…"
+		State.STICK_PROP: return "拽住球了！"
+		State.EXTEND, State.RETRACT: return "舌头出击！"
+		_: return "长按 能力：蓄力吐舌头（粘墙荡过去 / 粘同伴拔河 / 拽球）"
 
 
 func _mouth_world() -> Vector2:
@@ -168,16 +189,23 @@ func _is_sticky(collider: Object) -> bool:
 
 
 func _draw() -> void:
-	if state == State.IDLE or state == State.TUG:
-		return
 	var from := to_local(_mouth_world())
-	var tip: Vector2
-	if state == State.SHOOT:
-		tip = from + _dir * _len
+	if state == State.CHARGE:
+		# 预览线：显示松手能射多远（随蓄力变长）
+		var preview := lerpf(MIN_LEN, MAX_LEN, charge)
+		var aim := frog.input.aim_or(Vector2(frog.facing, -0.12)).normalized()
+		var tip := from + aim * preview
+		self.draw_dashed_line(from, tip, Color(Palette.TONGUE.r, Palette.TONGUE.g, Palette.TONGUE.b, 0.5), 3.0, 10.0, true)
+		DrawUtil.circle(self, tip, 5.0, Color(1, 1, 1, 0.7), Palette.TONGUE, 2.0)
+		return
+	if state == State.IDLE:
+		return
+	var tip2: Vector2
+	if state == State.EXTEND or state == State.RETRACT:
+		tip2 = from + _dir * _len
 	else:
-		tip = to_local(_anchor)
-	var mid := from.lerp(tip, 0.5) + Vector2(0, 8)
-	# 舌头：略带下垂的两段线
+		tip2 = to_local(_anchor)
+	var mid := from.lerp(tip2, 0.5) + Vector2(0, 6)
 	DrawUtil.thick_line(self, from, mid, Palette.TONGUE, 9.0)
-	DrawUtil.thick_line(self, mid, tip, Palette.TONGUE, 9.0)
-	DrawUtil.circle(self, tip, 8.0, Palette.TONGUE)
+	DrawUtil.thick_line(self, mid, tip2, Palette.TONGUE, 9.0)
+	DrawUtil.circle(self, tip2, 8.0, Palette.TONGUE)

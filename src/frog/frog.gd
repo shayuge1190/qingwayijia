@@ -31,6 +31,7 @@ var extra_velocity := Vector2.ZERO      # 能力施加的一次性冲量（拔�
 var carry_delta := Vector2.ZERO         # 本帧被下方载体带动的位移（manager 填）
 
 # 参数化形变（能力改这些值，_draw 读）
+var toss_time := 0.0                    # 被抛出/弹飞/远跳后保留水平惯性的时间窗（内不受空气阻力干扰）
 var squash := Vector2.ONE               # x>1 压扁、y>1 拉高
 var puff := 0.0                         # 身体鼓起 0..1（吞东西 / 充气）
 var mouth_open := 0.0                   # 嘴巴张开 0..1
@@ -118,13 +119,23 @@ func _apply_movement(delta: float) -> void:
 		velocity.y = minf(velocity.y, MAX_FALL)
 		return
 
+	# 抛出惯性窗：落地（竖直速度耗尽）就结束
+	if toss_time > 0.0:
+		toss_time = maxf(0.0, toss_time - delta)
+		if on_floor_cached and velocity.y >= -10.0:
+			toss_time = 0.0
+
 	# 水平
-	var target := input.move.x * MOVE_SPEED * control_scale
-	var accel := GROUND_ACCEL if on_floor_cached else AIR_ACCEL
-	if absf(target) < 1.0 and on_floor_cached:
-		velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
+	if toss_time > 0.0:
+		# 抛飞途中：只有极轻阻力，保留冲量飞一段距离，玩家不抢方向
+		velocity.x = move_toward(velocity.x, 0.0, 160.0 * delta)
 	else:
-		velocity.x = move_toward(velocity.x, target, accel * delta)
+		var target := input.move.x * MOVE_SPEED * control_scale
+		var accel := GROUND_ACCEL if on_floor_cached else AIR_ACCEL
+		if absf(target) < 1.0 and on_floor_cached:
+			velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
+		else:
+			velocity.x = move_toward(velocity.x, target, accel * delta)
 
 	# 重力
 	if gravity_scale != 0.0:
@@ -133,8 +144,8 @@ func _apply_movement(delta: float) -> void:
 	else:
 		velocity.y = move_toward(velocity.y, 0.0, 600.0 * delta)
 
-	# 跳跃（含 coyote + 缓冲），能力接管时不许跳
-	if _jump_buffer > 0.0 and _coyote > 0.0 and control_scale > 0.05:
+	# 跳跃（含 coyote + 缓冲），能力接管 / 抛飞途中不许跳
+	if _jump_buffer > 0.0 and _coyote > 0.0 and control_scale > 0.05 and toss_time <= 0.0:
 		velocity.y = JUMP_VELOCITY
 		_jump_buffer = 0.0
 		_coyote = 0.0
@@ -155,9 +166,10 @@ func _decay_visuals(delta: float) -> void:
 		blink = 0.12
 
 
-func launch(impulse: Vector2) -> void:
-	velocity = Vector2(velocity.x * 0.3, 0.0) + impulse
+func launch(impulse: Vector2, toss := 0.45) -> void:
+	velocity = Vector2(velocity.x * 0.25, 0.0) + impulse
 	squash = Vector2(0.8, 1.25)
+	toss_time = toss
 
 
 func set_swallowed(state: bool) -> void:
@@ -179,35 +191,45 @@ func body_radii() -> Vector2:
 func _draw() -> void:
 	if not active:
 		return
-	var r := body_radii()
+	# 轻微呼吸（空闲时），让静止的蛙也有生气
+	var breathe := 0.0
+	if ability == null or not ability.is_busy():
+		breathe = sin((Time.get_ticks_msec() / 1000.0 + kind) * 2.2) * 0.02
+	var base := body_radii()
+	var r := Vector2(base.x * (1.0 - breathe), base.y * (1.0 + breathe))
 	var body: Color = Palette.FROG_BODY[kind]
 	var belly: Color = Palette.FROG_BELLY[kind]
-	var dark := Palette.darker(body, 0.16)
-	var lite := Palette.lighter(body, 0.14)
+	var dark := Palette.darker(body, 0.22)
+	var lite := Palette.lighter(body, 0.16)
+	var o := Palette.OUTLINE
+	var ow := Palette.OUTLINE_W + 0.5
+	var none := Color(0, 0, 0, 0)
+
+	var eye_dx := r.x * 0.5
+	var eye_y := -r.y * 0.84
+	var eye_r := r.x * 0.44
+	var foot := Vector2(r.x * 0.72, r.y * 0.92)
+	var foot_r := Vector2(14, 8)
 
 	# 地面影子
-	DrawUtil.ellipse(self, Vector2(0, RADIUS_Y + 5), Vector2(r.x * 0.95, 8), Palette.SHADOW, Color(0, 0, 0, 0), 0.0)
+	DrawUtil.ellipse(self, Vector2(0, RADIUS_Y + 6), Vector2(base.x * 0.95, 8), Palette.SHADOW, none, 0.0)
 
-	# 后腿 + 脚掌（画在身体后面，蹲坐姿）
+	# —— 整体轮廓剪影：把各部件放大一圈画成深色，叠成一整条干净描边 ——
+	DrawUtil.ellipse(self, Vector2(-foot.x, foot.y), foot_r + Vector2(ow, ow), o, none, 0.0)
+	DrawUtil.ellipse(self, Vector2(foot.x, foot.y), foot_r + Vector2(ow, ow), o, none, 0.0)
+	DrawUtil.ellipse(self, Vector2(-eye_dx, eye_y), Vector2(eye_r + ow, eye_r + ow), o, none, 0.0)
+	DrawUtil.ellipse(self, Vector2(eye_dx, eye_y), Vector2(eye_r + ow, eye_r + ow), o, none, 0.0)
+	DrawUtil.ellipse(self, Vector2.ZERO, r + Vector2(ow, ow), o, none, 0.0)
+
+	# —— 填充（无单独描边，外轮廓全靠上面的剪影）——
 	for sx in [-1.0, 1.0]:
-		DrawUtil.ellipse(self, Vector2(sx * r.x * 0.64, r.y * 0.52), Vector2(15, 13), body)
-		DrawUtil.ellipse(self, Vector2(sx * r.x * 0.95, r.y * 0.9), Vector2(13, 7), dark)
-
-	# 眼睛鼓包（画在身体之前，让身体盖住下半，只在头顶露出两个圆顶，青蛙特征）
-	var eye_dx := r.x * 0.5
-	var eye_y := -r.y * 0.82
-	var eye_r := r.x * 0.42
-	DrawUtil.circle(self, Vector2(-eye_dx, eye_y), eye_r, body)
-	DrawUtil.circle(self, Vector2(eye_dx, eye_y), eye_r, body)
-
-	# 身体 + 顶部受光 + 肚皮
-	DrawUtil.ellipse(self, Vector2.ZERO, r, body)
-	DrawUtil.ellipse(self, Vector2(0, -r.y * 0.26), Vector2(r.x * 0.8, r.y * 0.58), lite, Color(0, 0, 0, 0), 0.0)
-	DrawUtil.ellipse(self, Vector2(0, r.y * 0.33), Vector2(r.x * 0.58, r.y * 0.52), belly, Color(0, 0, 0, 0), 0.0)
-
-	# 前手
-	for sx in [-1.0, 1.0]:
-		DrawUtil.ellipse(self, Vector2(sx * r.x * 0.52, r.y * 0.62), Vector2(9, 7), body)
+		DrawUtil.ellipse(self, Vector2(sx * foot.x, foot.y), foot_r, dark, none, 0.0)
+		self.draw_line(Vector2(sx * foot.x, foot.y - 2), Vector2(sx * foot.x, foot.y + foot_r.y * 0.7), Palette.darker(body, 0.34), 2.0, true)
+	DrawUtil.ellipse(self, Vector2.ZERO, r, body, none, 0.0)
+	DrawUtil.ellipse(self, Vector2(0, -r.y * 0.3), Vector2(r.x * 0.74, r.y * 0.5), lite, none, 0.0)
+	DrawUtil.ellipse(self, Vector2(0, r.y * 0.36), Vector2(r.x * 0.56, r.y * 0.5), belly, none, 0.0)
+	DrawUtil.ellipse(self, Vector2(-eye_dx, eye_y), Vector2(eye_r, eye_r), body, none, 0.0)
+	DrawUtil.ellipse(self, Vector2(eye_dx, eye_y), Vector2(eye_r, eye_r), body, none, 0.0)
 
 	_draw_face(r, body, Vector2(eye_dx, eye_y), eye_r)
 	if ability:
@@ -217,39 +239,66 @@ func _draw() -> void:
 func _draw_face(r: Vector2, body: Color, eye: Vector2, eye_r: float) -> void:
 	var eye_dx := eye.x
 	var eye_y := eye.y
-	var look := Vector2(facing * 2.2, 1.2)
+	var look := Vector2(facing * 2.4, 1.3)
 	if input.move.length() > 0.3:
-		look = input.move.normalized() * 3.2
+		look = input.move.normalized() * 3.4
+	var baby := kind == Kind.PURPLE
+	var sclera_r := eye_r * (0.68 if baby else 0.6)
+	var pupil_r := eye_r * (0.42 if baby else 0.34)
 
-	# 腮红
-	for sx in [-1.0, 1.0]:
-		self.draw_circle(Vector2(sx * r.x * 0.62, r.y * 0.04), 5.0, Palette.CHEEK, true, -1.0, true)
-
-	# 眼白 + 瞳孔 + 高光（眨眼时画成闭眼弧线）
+	# 眼白 + 瞳孔 + 高光（眨眼画成闭眼弧线）
 	for sx in [-1.0, 1.0]:
 		var c := Vector2(sx * eye_dx, eye_y)
 		if blink > 0.0:
-			self.draw_arc(c, eye_r * 0.6, PI * 0.15, PI * 0.85, 10, Palette.INK, 3.0, true)
+			self.draw_arc(c, sclera_r, PI * 0.12, PI * 0.88, 12, Palette.INK, 3.0, true)
 		else:
-			DrawUtil.circle(self, c, eye_r * 0.62, Palette.WHITE, Palette.OUTLINE, 2.0)
-			self.draw_circle(c + look, eye_r * 0.34, Palette.INK, true, -1.0, true)
-			self.draw_circle(c + look - Vector2(eye_r * 0.14, eye_r * 0.2), eye_r * 0.12, Palette.WHITE, true, -1.0, true)
+			DrawUtil.circle(self, c, sclera_r, Palette.WHITE, Palette.OUTLINE, 2.0)
+			self.draw_circle(c + look, pupil_r, Palette.INK, true, -1.0, true)
+			self.draw_circle(c + look - Vector2(pupil_r * 0.4, pupil_r * 0.55), pupil_r * 0.4, Palette.WHITE, true, -1.0, true)
 
-	# 鼻孔
+	# 腮红 + 鼻孔
 	for sx in [-1.0, 1.0]:
-		self.draw_circle(Vector2(sx * r.x * 0.16, -r.y * 0.26), 1.8, Palette.darker(body, 0.35), true, -1.0, true)
+		self.draw_circle(Vector2(sx * r.x * 0.6, r.y * 0.08), 5.0, Palette.CHEEK, true, -1.0, true)
+		self.draw_circle(Vector2(sx * r.x * 0.14, -r.y * 0.2), 1.7, Palette.darker(body, 0.4), true, -1.0, true)
 
-	# 嘴巴：张开时红色大嘴 + 舌头底；否则一条弯弯的笑
+	_draw_accent(r, body, eye_dx, eye_y, eye_r)
+
+	# 嘴巴：张开 → 红嘴 + 舌头；否则一条弯弯的笑
 	if mouth_open > 0.05:
-		var mr := Vector2(r.x * 0.46, r.y * 0.4 * mouth_open + 4)
-		DrawUtil.ellipse(self, Vector2(0, r.y * 0.06), mr, Palette.MOUTH_INNER)
-		self.draw_circle(Vector2(0, r.y * 0.06 + mr.y * 0.42), mr.x * 0.5, Palette.TONGUE, true, -1.0, true)
+		var mr := Vector2(r.x * 0.44, r.y * 0.4 * mouth_open + 4)
+		DrawUtil.ellipse(self, Vector2(0, r.y * 0.08), mr, Palette.MOUTH_INNER)
+		self.draw_circle(Vector2(0, r.y * 0.08 + mr.y * 0.45), mr.x * 0.5, Palette.TONGUE, true, -1.0, true)
 	else:
-		var a := Vector2(-r.x * 0.3, -r.y * 0.02)
-		var b := Vector2(r.x * 0.3, -r.y * 0.02)
-		var depth := r.y * 0.26
+		var a := Vector2(-r.x * 0.3, 0.0)
+		var b := Vector2(r.x * 0.3, 0.0)
+		var depth := r.y * 0.28
 		var pts := PackedVector2Array()
 		for i in 13:
 			var t := i / 12.0
 			pts.append(a.lerp(b, t) + Vector2(0, sin(t * PI) * depth))
 		self.draw_polyline(pts, Palette.INK, 3.5, true)
+
+
+## 每只蛙的小特征：绿爸粗眉 / 粉妈睫毛 / 蓝老大呆毛 / 紫老二小呆毛
+func _draw_accent(r: Vector2, body: Color, eye_dx: float, eye_y: float, eye_r: float) -> void:
+	match kind:
+		Kind.GREEN:
+			for sx: float in [-1.0, 1.0]:
+				var cx: float = sx * eye_dx
+				var top: float = eye_y - eye_r - 1.0
+				self.draw_line(Vector2(cx - eye_r * 0.7, top), Vector2(cx + eye_r * 0.7, top + 2.0 * sx), Palette.OUTLINE, 4.0, true)
+		Kind.PINK:
+			for sx: float in [-1.0, 1.0]:
+				var c: Vector2 = Vector2(sx * eye_dx, eye_y) + Vector2(sx * eye_r * 0.7, -eye_r * 0.5)
+				self.draw_line(c, c + Vector2(sx * 6.0, -6.0), Palette.INK, 2.5, true)
+				self.draw_line(c + Vector2(sx * 3.0, 2.0), c + Vector2(sx * 9.0, -1.0), Palette.INK, 2.5, true)
+		Kind.BLUE:
+			_tuft(Vector2(0, -r.y * 0.82), body, 1.0)
+		Kind.PURPLE:
+			_tuft(Vector2(0, -r.y * 0.82), body, 0.7)
+
+
+func _tuft(base: Vector2, body: Color, sc: float) -> void:
+	var pts := PackedVector2Array([base, base + Vector2(4 * sc, -10 * sc), base + Vector2(-3 * sc, -18 * sc)])
+	self.draw_polyline(pts, Palette.OUTLINE, 6.0 * sc, true)
+	self.draw_polyline(pts, body, 3.5 * sc, true)

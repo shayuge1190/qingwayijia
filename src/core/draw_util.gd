@@ -1,7 +1,7 @@
 class_name DrawUtil
 ## 代码绘制工具：所有角色、场景、UI 都用这些基本图形拼出来，不用贴图。
 
-const ELLIPSE_SEGMENTS := 40
+const ELLIPSE_SEGMENTS := 64
 
 static var _box_cache := {}
 
@@ -30,7 +30,7 @@ static func circle(ci: CanvasItem, center: Vector2, radius: float, fill: Color,
 		outline := Palette.OUTLINE, width := Palette.OUTLINE_W) -> void:
 	ci.draw_circle(center, radius, fill, true, -1.0, true)
 	if width > 0.0:
-		ci.draw_arc(center, radius, 0.0, TAU, 32, outline, width, true)
+		ci.draw_arc(center, radius, 0.0, TAU, 48, outline, width, true)
 
 
 ## 圆角矩形（粗描边）。StyleBox 按参数缓存，避免每帧 new。
