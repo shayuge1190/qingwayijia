@@ -1,0 +1,23 @@
+# Godot 4
+.godot/
+.godot_home/
+.tools/
+/android/
+*.translation
+
+# 导出产物
+/build/
+/export/
+*.exe
+*.pck
+*.zip
+
+# 系统 / 编辑器杂项
+.DS_Store
+Thumbs.db
+*.tmp
+.vscode/
+.idea/
+
+# Steam（联机期接 GodotSteam 后本地测试用，不入库）
+steam_appid.txt
