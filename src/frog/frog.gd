@@ -197,81 +197,91 @@ func _draw() -> void:
 		breathe = sin((Time.get_ticks_msec() / 1000.0 + kind) * 2.2) * 0.02
 	var base := body_radii()
 	var r := Vector2(base.x * (1.0 - breathe), base.y * (1.0 + breathe))
+	# 设计稿以 80x72 的身体为基准画；这里按比例映射到实际体型，保证和预览一致
+	var kx := r.x / 80.0
+	var ky := r.y / 72.0
 	var body: Color = Palette.FROG_BODY[kind]
 	var belly: Color = Palette.FROG_BELLY[kind]
 	var dark := Palette.darker(body, 0.22)
-	var lite := Palette.lighter(body, 0.16)
+	var lite := Palette.lighter(body, 0.18)
+	var celsh := Palette.darker(body, 0.14)
 	var o := Palette.OUTLINE
-	var ow := Palette.OUTLINE_W + 0.5
+	var ow := Palette.OUTLINE_W
 	var none := Color(0, 0, 0, 0)
+	var baby := kind == Kind.PURPLE
 
-	var eye_dx := r.x * 0.5
-	var eye_y := -r.y * 0.84
-	var eye_r := r.x * 0.44
-	var foot := Vector2(r.x * 0.72, r.y * 0.92)
-	var foot_r := Vector2(14, 8)
+	var eye := Vector2(38.0 * kx, -50.0 * ky)
+	var eye_r := (37.0 if baby else 33.0) * kx
+	var foot := Vector2(46.0 * kx, 64.0 * ky)
+	var foot_r := Vector2(24.0 * kx, 13.0 * ky)
+	var hand := Vector2(58.0 * kx, 22.0 * ky)
+	var hand_r := Vector2(15.0 * kx, 13.0 * ky)
 
 	# 地面影子
 	DrawUtil.ellipse(self, Vector2(0, RADIUS_Y + 6), Vector2(base.x * 0.95, 8), Palette.SHADOW, none, 0.0)
 
-	# —— 整体轮廓剪影：把各部件放大一圈画成深色，叠成一整条干净描边 ——
+	# —— 整体剪影：各部件放大一圈画成深色，叠成一整条干净统一描边 ——
 	DrawUtil.ellipse(self, Vector2(-foot.x, foot.y), foot_r + Vector2(ow, ow), o, none, 0.0)
 	DrawUtil.ellipse(self, Vector2(foot.x, foot.y), foot_r + Vector2(ow, ow), o, none, 0.0)
-	DrawUtil.ellipse(self, Vector2(-eye_dx, eye_y), Vector2(eye_r + ow, eye_r + ow), o, none, 0.0)
-	DrawUtil.ellipse(self, Vector2(eye_dx, eye_y), Vector2(eye_r + ow, eye_r + ow), o, none, 0.0)
+	DrawUtil.ellipse(self, Vector2(-hand.x, hand.y), hand_r + Vector2(ow, ow), o, none, 0.0)
+	DrawUtil.ellipse(self, Vector2(hand.x, hand.y), hand_r + Vector2(ow, ow), o, none, 0.0)
+	DrawUtil.ellipse(self, Vector2(-eye.x, eye.y), Vector2(eye_r + ow, eye_r + ow), o, none, 0.0)
+	DrawUtil.ellipse(self, Vector2(eye.x, eye.y), Vector2(eye_r + ow, eye_r + ow), o, none, 0.0)
 	DrawUtil.ellipse(self, Vector2.ZERO, r + Vector2(ow, ow), o, none, 0.0)
 
-	# —— 填充（无单独描边，外轮廓全靠上面的剪影）——
+	# —— 填充（无单独描边，外轮廓全靠剪影）——
 	for sx in [-1.0, 1.0]:
-		DrawUtil.ellipse(self, Vector2(sx * foot.x, foot.y), foot_r, dark, none, 0.0)
-		self.draw_line(Vector2(sx * foot.x, foot.y - 2), Vector2(sx * foot.x, foot.y + foot_r.y * 0.7), Palette.darker(body, 0.34), 2.0, true)
+		DrawUtil.ellipse(self, Vector2(sx * hand.x, hand.y), hand_r, body, none, 0.0)
 	DrawUtil.ellipse(self, Vector2.ZERO, r, body, none, 0.0)
-	DrawUtil.ellipse(self, Vector2(0, -r.y * 0.3), Vector2(r.x * 0.74, r.y * 0.5), lite, none, 0.0)
-	DrawUtil.ellipse(self, Vector2(0, r.y * 0.36), Vector2(r.x * 0.56, r.y * 0.5), belly, none, 0.0)
-	DrawUtil.ellipse(self, Vector2(-eye_dx, eye_y), Vector2(eye_r, eye_r), body, none, 0.0)
-	DrawUtil.ellipse(self, Vector2(eye_dx, eye_y), Vector2(eye_r, eye_r), body, none, 0.0)
+	DrawUtil.ellipse(self, Vector2(0, 30.0 * ky), Vector2(44.0 * kx, 46.0 * ky), belly, none, 0.0)   # 肚皮
+	DrawUtil.ellipse(self, Vector2(0, -30.0 * ky), Vector2(56.0 * kx, 40.0 * ky), lite, none, 0.0)   # 顶部受光
+	DrawUtil.ellipse(self, Vector2(22.0 * kx, 40.0 * ky), Vector2(30.0 * kx, 26.0 * ky), celsh, none, 0.0) # 右下阴影
+	DrawUtil.ellipse(self, Vector2(0, 30.0 * ky), Vector2(44.0 * kx, 46.0 * ky), belly, none, 0.0)   # 肚皮盖回
+	for sx in [-1.0, 1.0]:
+		DrawUtil.ellipse(self, Vector2(sx * foot.x, foot.y), foot_r, dark, none, 0.0)                # 脚（在肚皮之上露出）
+		self.draw_line(Vector2(sx * foot.x, foot.y - 3 * ky), Vector2(sx * foot.x, foot.y + 11 * ky), Palette.darker(body, 0.34), 2.0, true)
+	DrawUtil.ellipse(self, Vector2(-eye.x, eye.y), Vector2(eye_r, eye_r), body, none, 0.0)            # 眼鼓包
+	DrawUtil.ellipse(self, Vector2(eye.x, eye.y), Vector2(eye_r, eye_r), body, none, 0.0)
 
-	_draw_face(r, body, Vector2(eye_dx, eye_y), eye_r)
+	_draw_face(r, kx, ky, body, eye, eye_r, baby)
 	if ability:
 		ability.queue_redraw()
 
 
-func _draw_face(r: Vector2, body: Color, eye: Vector2, eye_r: float) -> void:
-	var eye_dx := eye.x
-	var eye_y := eye.y
-	var look := Vector2(facing * 2.4, 1.3)
+func _draw_face(r: Vector2, kx: float, ky: float, body: Color, eye: Vector2, eye_r: float, baby: bool) -> void:
+	var look := Vector2(facing * 3.0, 3.0) * kx
 	if input.move.length() > 0.3:
-		look = input.move.normalized() * 3.4
-	var baby := kind == Kind.PURPLE
-	var sclera_r := eye_r * (0.68 if baby else 0.6)
+		look = input.move.normalized() * 4.0 * kx
+	var sclera_r := eye_r * (0.66 if baby else 0.6)
 	var pupil_r := eye_r * (0.42 if baby else 0.34)
 
-	# 眼白 + 瞳孔 + 高光（眨眼画成闭眼弧线）
+	# 眼白 + 上眼睑 + 瞳孔 + 高光（眨眼画成闭眼弧线）
 	for sx in [-1.0, 1.0]:
-		var c := Vector2(sx * eye_dx, eye_y)
+		var c := Vector2(sx * eye.x, eye.y)
 		if blink > 0.0:
-			self.draw_arc(c, sclera_r, PI * 0.12, PI * 0.88, 12, Palette.INK, 3.0, true)
+			self.draw_arc(c, sclera_r, deg_to_rad(20), deg_to_rad(160), 12, Palette.INK, 3.0, true)
 		else:
 			DrawUtil.circle(self, c, sclera_r, Palette.WHITE, Palette.OUTLINE, 2.0)
+			self.draw_arc(c, sclera_r, deg_to_rad(200), deg_to_rad(340), 14, Palette.OUTLINE, 2.5, true)  # 上眼睑
 			self.draw_circle(c + look, pupil_r, Palette.INK, true, -1.0, true)
-			self.draw_circle(c + look - Vector2(pupil_r * 0.4, pupil_r * 0.55), pupil_r * 0.4, Palette.WHITE, true, -1.0, true)
+			self.draw_circle(c + look - Vector2(pupil_r * 0.4, pupil_r * 0.5), pupil_r * 0.42, Palette.WHITE, true, -1.0, true)
 
 	# 腮红 + 鼻孔
 	for sx in [-1.0, 1.0]:
-		self.draw_circle(Vector2(sx * r.x * 0.6, r.y * 0.08), 5.0, Palette.CHEEK, true, -1.0, true)
-		self.draw_circle(Vector2(sx * r.x * 0.14, -r.y * 0.2), 1.7, Palette.darker(body, 0.4), true, -1.0, true)
+		self.draw_circle(Vector2(sx * 52.0 * kx, 8.0 * ky), 9.0 * kx, Palette.CHEEK, true, -1.0, true)
+		self.draw_circle(Vector2(sx * 12.0 * kx, -16.0 * ky), 2.4 * kx, Palette.darker(body, 0.4), true, -1.0, true)
 
-	_draw_accent(r, body, eye_dx, eye_y, eye_r)
+	_draw_accent(r, kx, ky, body, eye, eye_r)
 
 	# 嘴巴：张开 → 红嘴 + 舌头；否则一条弯弯的笑
 	if mouth_open > 0.05:
 		var mr := Vector2(r.x * 0.44, r.y * 0.4 * mouth_open + 4)
-		DrawUtil.ellipse(self, Vector2(0, r.y * 0.08), mr, Palette.MOUTH_INNER)
-		self.draw_circle(Vector2(0, r.y * 0.08 + mr.y * 0.45), mr.x * 0.5, Palette.TONGUE, true, -1.0, true)
+		DrawUtil.ellipse(self, Vector2(0, r.y * 0.1), mr, Palette.MOUTH_INNER)
+		self.draw_circle(Vector2(0, r.y * 0.1 + mr.y * 0.45), mr.x * 0.5, Palette.TONGUE, true, -1.0, true)
 	else:
-		var a := Vector2(-r.x * 0.3, 0.0)
-		var b := Vector2(r.x * 0.3, 0.0)
-		var depth := r.y * 0.28
+		var a := Vector2(-26.0 * kx, -2.0 * ky)
+		var b := Vector2(26.0 * kx, -2.0 * ky)
+		var depth := 18.0 * ky
 		var pts := PackedVector2Array()
 		for i in 13:
 			var t := i / 12.0
@@ -279,26 +289,37 @@ func _draw_face(r: Vector2, body: Color, eye: Vector2, eye_r: float) -> void:
 		self.draw_polyline(pts, Palette.INK, 3.5, true)
 
 
-## 每只蛙的小特征：绿爸粗眉 / 粉妈睫毛 / 蓝老大呆毛 / 紫老二小呆毛
-func _draw_accent(r: Vector2, body: Color, eye_dx: float, eye_y: float, eye_r: float) -> void:
+## 每只蛙的小特征：绿爸粗眉 / 粉妈睫毛+小白花 / 蓝老大斜刘海 / 紫老二婴儿卷毛
+func _draw_accent(r: Vector2, kx: float, ky: float, body: Color, eye: Vector2, eye_r: float) -> void:
 	match kind:
 		Kind.GREEN:
 			for sx: float in [-1.0, 1.0]:
-				var cx: float = sx * eye_dx
-				var top: float = eye_y - eye_r - 1.0
-				self.draw_line(Vector2(cx - eye_r * 0.7, top), Vector2(cx + eye_r * 0.7, top + 2.0 * sx), Palette.OUTLINE, 4.0, true)
+				var bx: float = sx * eye.x
+				var y0: float = eye.y - eye_r - 2.0 * ky
+				self.draw_line(Vector2(bx - eye_r * 0.8, y0 - 3 * ky), Vector2(bx + eye_r * 0.8, y0 + 5 * ky), Palette.OUTLINE, maxf(4.0, r.x * 0.22), true)
 		Kind.PINK:
 			for sx: float in [-1.0, 1.0]:
-				var c: Vector2 = Vector2(sx * eye_dx, eye_y) + Vector2(sx * eye_r * 0.7, -eye_r * 0.5)
-				self.draw_line(c, c + Vector2(sx * 6.0, -6.0), Palette.INK, 2.5, true)
-				self.draw_line(c + Vector2(sx * 3.0, 2.0), c + Vector2(sx * 9.0, -1.0), Palette.INK, 2.5, true)
+				var c: Vector2 = Vector2(sx * (eye.x + eye_r * 0.72), eye.y - eye_r * 0.45)
+				for k in 3:
+					self.draw_line(c + Vector2(0, (k * 5 - 2) * ky), c + Vector2(sx * 9 * kx, (-7 + k * 4) * ky), Palette.INK, 2.0, true)
+			_daisy(Vector2(2.0 * kx, eye.y - eye_r - 12.0 * ky), kx)
 		Kind.BLUE:
-			_tuft(Vector2(0, -r.y * 0.82), body, 1.0)
+			_quiff([Vector2(-14, 3), Vector2(-2, -3), Vector2(-7, -22), Vector2(7, -12), Vector2(18, 3)], kx, ky, Palette.darker(body, 0.08))
 		Kind.PURPLE:
-			_tuft(Vector2(0, -r.y * 0.82), body, 0.7)
+			_quiff([Vector2(-8, 3), Vector2(-1, -2), Vector2(-4, -15), Vector2(8, -7), Vector2(11, 3)], kx, ky, Palette.darker(body, 0.08))
 
 
-func _tuft(base: Vector2, body: Color, sc: float) -> void:
-	var pts := PackedVector2Array([base, base + Vector2(4 * sc, -10 * sc), base + Vector2(-3 * sc, -18 * sc)])
-	self.draw_polyline(pts, Palette.OUTLINE, 6.0 * sc, true)
-	self.draw_polyline(pts, body, 3.5 * sc, true)
+func _daisy(center: Vector2, kx: float) -> void:
+	var pr := 6.0 * kx
+	for i in 5:
+		var a := i * TAU / 5.0
+		DrawUtil.circle(self, center + Vector2(cos(a), sin(a)) * 9.0 * kx, pr, Palette.WHITE, Palette.OUTLINE, 2.0)
+	self.draw_circle(center, 5.0 * kx, Color("ffd25a"), true, -1.0, true)
+
+
+func _quiff(raw: Array, kx: float, ky: float, col: Color) -> void:
+	var base := Vector2(0, -72.0 * ky - 13.0 * ky)
+	var pts := PackedVector2Array()
+	for p: Vector2 in raw:
+		pts.append(base + Vector2(p.x * kx, p.y * ky))
+	DrawUtil.stroked_shape(self, pts, col, Palette.OUTLINE, Palette.OUTLINE_W_THIN)

@@ -21,3 +21,6 @@ Thumbs.db
 
 # Steam（联机期接 GodotSteam 后本地测试用，不入库）
 steam_appid.txt
+
+# 设计预览图是给人看的参考，不作为游戏资源导入
+/design/*.import
