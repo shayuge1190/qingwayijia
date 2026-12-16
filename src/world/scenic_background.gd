@@ -1,140 +1,251 @@
 class_name ScenicBackground
 extends CanvasLayer
-## 多层视差背景。按规范改：
-##  - 云 / 山改成【折线剪影】：平底多边形 + 顶棱统一描边（不再是一堆圆）
-##  - 修【zoom 基线】：地平线与远景缩放都从镜头 zoom 推出来，镜头拉远拉近都贴着地面
+## 森林世界的多层视差背景（屏幕空间，画在世界后面）。
 ##
-## horizon_world 由 Level 设成关卡地面顶的世界 y。
+## 层次（远 → 近）：渐变天空 + 太阳光晕/光束 → 云 → 远山 → 中景树线 + 雾 → 近景树林。
+## 背景一律【不描边】，靠大气透视（越远越浅、越偏蓝、对比越低）拉开纵深，
+## 把粗描边留给可玩层（青蛙、地块、机关），玩家一眼分清能碰的和不能碰的。
+##
+## 性能：每层的内容只在 _ready 画一次，之后每帧只改节点的 position/scale（视差）。
+## horizon_world = 关卡地面顶的世界 y（Level 设置），用来把地平线贴在地面后面。
+
+class BgLayer extends Node2D:
+	var painter: Callable
+	func _draw() -> void:
+		painter.call(self)
+
+
+const PAD := 1700.0
 
 var horizon_world := 560.0
+var level_right := 5000.0
 
-var _ctrl: Control
+var _sky: Control
+var _rays: Node2D
+var _motes: Control
+var _layers: Array[Dictionary] = []
+var _clouds: Array[Dictionary] = []
 var _t := 0.0
 
 
 func _ready() -> void:
 	layer = -10
-	_ctrl = Control.new()
-	_ctrl.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ctrl.draw.connect(_draw_bg)
-	add_child(_ctrl)
+	_sky = Control.new()
+	_sky.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sky.draw.connect(_draw_sky)
+	_sky.resized.connect(_sky.queue_redraw)
+	add_child(_sky)
+
+	_rays = BgLayer.new()
+	_rays.painter = _paint_rays
+	add_child(_rays)
+
+	# 云：一个“几乎不动”的层，云朵各自漂移
+	var cloud_layer := _add_layer(0.03, 0.18, -40.0, Callable())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	for i in 9:
+		var cn := BgLayer.new()
+		var sc := rng.randf_range(0.7, 1.35)
+		var bumps := _cloud_bumps(rng, sc)
+		cn.painter = func(ci: CanvasItem) -> void: _paint_cloud(ci, bumps)
+		cloud_layer.add_child(cn)
+		_clouds.append({
+			"node": cn, "x": rng.randf_range(-900.0, 1600.0),
+			"y": rng.randf_range(-310.0, -150.0), "v": rng.randf_range(5.0, 13.0),
+		})
+
+	_add_layer(0.07, 0.3, -6.0, _paint_far)
+	_add_layer(0.2, 0.5, 8.0, _paint_mid)
+	_add_layer(0.4, 0.72, 24.0, _paint_near)
+
+	_motes = Control.new()
+	_motes.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_motes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_motes.draw.connect(_draw_motes)
+	add_child(_motes)
 	set_process(true)
+
+
+func _add_layer(p: float, vf: float, bias: float, painter: Callable) -> Node2D:
+	var n := BgLayer.new()
+	if painter.is_valid():
+		n.painter = painter
+	else:
+		n.painter = func(_ci: CanvasItem) -> void: pass
+	add_child(n)
+	_layers.append({"node": n, "p": p, "vf": vf, "bias": bias})
+	return n
 
 
 func _process(delta: float) -> void:
 	_t += delta
-	_ctrl.queue_redraw()
-
-
-func _draw_bg() -> void:
-	var s := _ctrl.size
-	if s.x < 2.0:
-		return
-	DrawUtil.vgradient(_ctrl, Rect2(Vector2.ZERO, s), Palette.FOREST_SKY_TOP, Palette.FOREST_SKY_BOT)
-
+	var vp := get_viewport().get_visible_rect().size
 	var cam := get_viewport().get_camera_2d()
-	var z: float = clampf(cam.zoom.y, 0.2, 3.0) if cam else 1.0
+	var z: float = cam.zoom.y if cam else 1.0
 	var cx: float = cam.global_position.x if cam else 0.0
-	var cy: float = cam.global_position.y if cam else 0.0
-	# zoom 基线：世界地面 y → 屏幕 y（镜头缩放/平移都算进来）
-	var horizon: float = s.y * 0.5 + (horizon_world - cy) * z
-
-	# 太阳 + 光晕（天上，固定屏幕位置）
-	var sun := Vector2(s.x * 0.8, minf(horizon - 120.0 * z, s.y * 0.26))
-	_ctrl.draw_circle(sun, 72.0, Color(1, 0.95, 0.72, 0.22), true, -1.0, true)
-	_ctrl.draw_circle(sun, 42.0, Palette.SUN, true, -1.0, true)
-
-	_draw_birds(s)
-	_draw_clouds(s)
-	# 三层山丘：基线贴着地平线、幅度随 zoom 缩放、越近描边越粗
-	_draw_hill(s, horizon + 4.0 * z, 70.0 * z, 540.0, 0.05, cx, z, Palette.FOREST_HILL_FAR, 1.5, 0)
-	_draw_hill(s, horizon + 20.0 * z, 96.0 * z, 470.0, 0.11, cx, z, Palette.FOREST_HILL_MID, 2.0, 1)
-	_draw_hill(s, horizon + 40.0 * z, 118.0 * z, 400.0, 0.2, cx, z, Palette.FOREST_HILL_NEAR, Palette.OUTLINE_W_BG, 2)
-	_draw_pollen(s)
-
-
-func _draw_birds(s: Vector2) -> void:
-	var col := Color(0.2, 0.17, 0.25, 0.6)
-	for i in 3:
-		var bx := fposmod(-_t * 16.0 + i * 420.0, s.x + 160.0) - 80.0
-		var by := s.y * (0.16 + 0.05 * float(i % 3)) + sin(_t * 0.8 + i) * 6.0
-		var flap := 3.0 * sin(_t * 4.0 + i * 1.7)
-		_ctrl.draw_polyline(PackedVector2Array([
-			Vector2(bx - 9, by + flap), Vector2(bx, by - 3), Vector2(bx + 9, by + flap)]), col, 2.0, true)
+	var cy: float = cam.global_position.y if cam else horizon_world
+	var ground_screen: float = vp.y * 0.5 + (horizon_world - cy) * z
+	for L in _layers:
+		var p: float = L.p
+		var s := lerpf(1.0, z, p * 1.6) * 1.0
+		var n: Node2D = L.node
+		n.scale = Vector2(s, s)
+		var hy := vp.y * 0.5 + (ground_screen - vp.y * 0.5) * float(L.vf) + float(L.bias) * s
+		n.position = Vector2(vp.x * 0.5 - cx * p * s, hy)
+	for c in _clouds:
+		c.x += float(c.v) * delta
+		var span := level_right * 0.03 + PAD * 2.0
+		if c.x > level_right * 0.03 + PAD:
+			c.x -= span
+		(c.node as Node2D).position = Vector2(float(c.x), float(c.y))
+	_rays.position = Vector2(vp.x * 0.82, vp.y * 0.17)
+	_rays.rotation = _t * 0.03
+	_motes.queue_redraw()
 
 
-func _draw_clouds(s: Vector2) -> void:
-	var drift := _t * 10.0
-	for i in 4:
-		var span := s.x + 300.0
-		var p := Vector2(fposmod(i * 360.0 + drift, span) - 150.0, s.y * (0.12 + 0.08 * float(i % 2)))
-		var sc := 0.85 + 0.3 * float(i % 3)
-		# 平底 + 几个起伏的折线剪影云（带统一细描边）
+# ───────────────────────── 天空 / 太阳 ─────────────────────────
+
+func _draw_sky() -> void:
+	var s := _sky.size
+	DrawUtil.rect_vgrad(_sky, Rect2(Vector2.ZERO, s), [
+		[0.0, Palette.SKY_TOP], [0.5, Palette.SKY_MID], [0.82, Palette.SKY_HORIZON], [1.0, Palette.SKY_HORIZON]])
+	var sun := Vector2(s.x * 0.82, s.y * 0.17)
+	DrawUtil.radial(_sky, sun, Vector2(330, 330), Color(1.0, 0.95, 0.75, 0.42), Color(1.0, 0.95, 0.75, 0.0), 48)
+	DrawUtil.radial(_sky, sun, Vector2(120, 120), Color(1.0, 0.97, 0.85, 0.7), Color(1.0, 0.95, 0.75, 0.0), 40)
+	_sky.draw_circle(sun, 44.0, Palette.SUN_CORE, true, -1.0, true)
+
+
+func _paint_rays(ci: CanvasItem) -> void:
+	for i in 12:
+		var a := TAU * float(i) / 12.0
+		var w := 0.07 if i % 2 == 0 else 0.045
+		var len := 520.0 if i % 2 == 0 else 380.0
 		var pts := PackedVector2Array([
-			p + Vector2(-32 * sc, 11 * sc), p + Vector2(-32 * sc, 2 * sc),
-			p + Vector2(-19 * sc, -9 * sc), p + Vector2(-5 * sc, -3 * sc),
-			p + Vector2(9 * sc, -13 * sc), p + Vector2(23 * sc, -2 * sc),
-			p + Vector2(33 * sc, 3 * sc), p + Vector2(33 * sc, 11 * sc)])
-		DrawUtil.stroked_shape(_ctrl, pts, Palette.CLOUD, Palette.OUTLINE, Palette.OUTLINE_W_BG)
+			Vector2.ZERO,
+			Vector2(cos(a - w), sin(a - w)) * len,
+			Vector2(cos(a + w), sin(a + w)) * len])
+		ci.draw_polygon(pts, PackedColorArray([
+			Color(1, 0.97, 0.82, 0.16), Color(1, 0.97, 0.82, 0.0), Color(1, 0.97, 0.82, 0.0)]))
 
 
-func _draw_pollen(s: Vector2) -> void:
-	var col := Color(1.0, 0.98, 0.72, 0.5)
-	for i in 20:
-		var fx := fposmod(i * 137.0 + _t * (8.0 + float(i % 4) * 4.0), s.x + 40.0) - 20.0
-		var fy := fposmod(i * 71.0 - _t * 6.0, s.y) + sin(_t * 1.3 + i) * 8.0
-		_ctrl.draw_circle(Vector2(fx, fy), 2.0 + float(i % 2), col, true, -1.0, true)
+func _draw_motes() -> void:
+	var s := _motes.size
+	for i in 26:
+		var sp := 6.0 + float(i % 5) * 3.0
+		var x := fposmod(i * 157.0 + sin(_t * 0.4 + i) * 40.0, s.x)
+		var y := s.y - fposmod(i * 89.0 + _t * sp, s.y + 40.0)
+		var a := 0.25 + 0.2 * sin(_t * 1.7 + i * 1.3)
+		_motes.draw_circle(Vector2(x, y), 1.6 + float(i % 3) * 0.8, Color(1.0, 0.98, 0.8, a), true, -1.0, true)
 
 
-func _draw_hill(s: Vector2, base_y: float, amp: float, period: float, parallax: float,
-		cx: float, z: float, color: Color, outline_w: float, decor: int) -> void:
-	var off := cx * parallax * z
-	var per := maxf(80.0, period * z)
-	var ridge := PackedVector2Array()
-	var x := -60.0
-	while x <= s.x + 60.0:
-		ridge.append(Vector2(x, base_y - amp * (0.5 + 0.5 * sin((x - off) / per * TAU))))
-		x += 20.0
-	# 填充多边形（棱线 + 两角垂到屏幕底）
-	var fill := ridge.duplicate()
-	fill.append(Vector2(s.x + 60.0, s.y + 10.0))
-	fill.append(Vector2(-60.0, s.y + 10.0))
-	_ctrl.draw_colored_polygon(fill, color)
-	# 顶棱统一描边（折线剪影的“边”）
-	_ctrl.draw_polyline(ridge, Palette.OUTLINE, outline_w, true)
+# ───────────────────────── 云 ─────────────────────────
 
-	if decor == 0:
-		return
-	var step := 230.0 * z if decor == 2 else 320.0 * z
-	var sxp := fposmod(off, step) - step
-	var k := 0
-	while sxp < s.x + 40.0:
-		var ty := base_y - amp * (0.5 + 0.5 * sin((sxp - off) / per * TAU))
-		if decor == 2 and k % 2 == 0:
-			_bush(Vector2(sxp, ty + 2.0), z)
-		else:
-			_pine(Vector2(sxp, ty + 2.0), z)
-		sxp += step
-		k += 1
+func _cloud_bumps(rng: RandomNumberGenerator, sc: float) -> Array:
+	var bumps: Array = []
+	var n := rng.randi_range(4, 6)
+	var x := 0.0
+	for i in n:
+		var mid_w := 1.0 - absf(float(i) - float(n - 1) * 0.5) / float(n)
+		var r := (rng.randf_range(16.0, 22.0) + 20.0 * mid_w) * sc
+		bumps.append([x, r])
+		x += r * rng.randf_range(0.85, 1.15)
+	var shift := x * 0.5
+	for b: Array in bumps:
+		b[0] = float(b[0]) - shift
+	return bumps
 
 
-## 松树：两层三角（折线剪影，不是圆）
-func _pine(base: Vector2, z: float) -> void:
-	_ctrl.draw_rect(Rect2(base + Vector2(-3 * z, -6 * z), Vector2(6 * z, 12 * z)), Palette.FOREST_WOOD)
-	for layer in 2:
-		var cy := base.y - (4.0 + layer * 12.0) * z
-		var hw := (22.0 - layer * 5.0) * z
-		var h := (20.0 - layer * 2.0) * z
-		DrawUtil.stroked_shape(_ctrl, PackedVector2Array([
-			Vector2(base.x - hw, cy), Vector2(base.x + hw, cy), Vector2(base.x, cy - h)]),
-			Palette.FOREST_TREE if layer == 1 else Palette.FOREST_TREE_DARK, Palette.OUTLINE, Palette.OUTLINE_W_BG)
+func _paint_cloud(ci: CanvasItem, bumps: Array) -> void:
+	var under := DrawUtil.puff_points(Vector2(0, 8), bumps, 5.0)
+	DrawUtil.fill(ci, under, Palette.CLOUD_SHADE)
+	var shrunk: Array = []
+	for b: Array in bumps:
+		shrunk.append([float(b[0]), float(b[1]) * 0.94])
+	var top := DrawUtil.puff_points(Vector2(0, 2), shrunk, 5.0)
+	DrawUtil.fill(ci, top, Palette.CLOUD)
 
 
-## 灌木：起伏折线小丘（不是两个圆）
-func _bush(base: Vector2, z: float) -> void:
-	var w := 22.0 * z
-	DrawUtil.stroked_shape(_ctrl, PackedVector2Array([
-		base + Vector2(-w, 2 * z), base + Vector2(-w * 0.6, -10 * z), base + Vector2(-w * 0.15, -4 * z),
-		base + Vector2(w * 0.3, -12 * z), base + Vector2(w * 0.7, -3 * z), base + Vector2(w, 2 * z)]),
-		Palette.FOREST_TREE_DARK, Palette.OUTLINE, Palette.OUTLINE_W_BG)
+# ───────────────────────── 远山 / 中景 / 近景 ─────────────────────────
+
+func _span(p: float) -> Vector2:
+	return Vector2(-PAD - 300.0, level_right * p + PAD + 600.0)
+
+
+func _paint_far(ci: CanvasItem) -> void:
+	var sp := _span(0.07)
+	# 两层山：更远的偏蓝更浅，近一点的稍深
+	for layer_i in 2:
+		var pts := PackedVector2Array()
+		var x := sp.x
+		var base_h := 170.0 if layer_i == 0 else 110.0
+		var ph := 1.7 * layer_i
+		while x <= sp.y:
+			var h := base_h + 70.0 * sin(x * 0.0019 + ph) + 38.0 * sin(x * 0.0052 + 0.4 + ph) + 14.0 * sin(x * 0.013 + ph)
+			pts.append(Vector2(x, -h))
+			x += 16.0
+		pts.append(Vector2(sp.y, 900))
+		pts.append(Vector2(sp.x, 900))
+		var col_top := Palette.BG_FAR.lightened(0.18) if layer_i == 0 else Palette.BG_FAR
+		DrawUtil.fill_vgrad(ci, pts, col_top, Palette.BG_FAR_FOG, -280.0, 30.0, 0.0)
+
+
+func _canopy(sp: Vector2, base_y: float, rmin: float, rmax: float, gap: Vector2, seed: int) -> PackedVector2Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var bumps: Array = []
+	var x := sp.x
+	while x < sp.y:
+		var r := rng.randf_range(rmin, rmax)
+		bumps.append([x, r])
+		x += rng.randf_range(gap.x, gap.y)
+	var poly := DrawUtil.puff_points(Vector2(0, base_y), bumps, 6.0)
+	poly.remove_at(poly.size() - 1)
+	poly.remove_at(poly.size() - 1)
+	poly.append(Vector2(sp.y, 900))
+	poly.append(Vector2(sp.x, 900))
+	return poly
+
+
+func _paint_mid(ci: CanvasItem) -> void:
+	var sp := _span(0.2)
+	var back := _canopy(sp, -70.0, 36.0, 70.0, Vector2(40.0, 70.0), 11)
+	DrawUtil.fill_vgrad(ci, back, Palette.BG_MID.lightened(0.12), Palette.BG_MID_FOG, -150.0, 40.0, 0.0)
+	var front := _canopy(sp, -30.0, 30.0, 56.0, Vector2(34.0, 58.0), 12)
+	DrawUtil.fill_vgrad(ci, front, Palette.BG_MID, Palette.BG_MID_FOG, -90.0, 50.0, 0.0)
+	# 地平线雾带
+	var haze := PackedVector2Array([Vector2(sp.x, -60), Vector2(sp.y, -60), Vector2(sp.y, 60), Vector2(sp.x, 60)])
+	ci.draw_polygon(haze, PackedColorArray([
+		Palette.with_alpha(Palette.HAZE, 0.0), Palette.with_alpha(Palette.HAZE, 0.0),
+		Palette.HAZE, Palette.HAZE]))
+
+
+func _paint_near(ci: CanvasItem) -> void:
+	var sp := _span(0.4)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 33
+	# 树：树干 + 两三团树冠（暗团在后、亮团在前），间距随机
+	var x := sp.x
+	var trees: Array[Dictionary] = []
+	while x < sp.y:
+		trees.append({"x": x, "h": rng.randf_range(120.0, 190.0), "r": rng.randf_range(54.0, 84.0), "seed": rng.randi()})
+		x += rng.randf_range(150.0, 240.0)
+	for t in trees:
+		var tx: float = t.x
+		var th: float = t.h
+		var tr: float = t.r
+		var tw := tr * 0.22
+		DrawUtil.fill(ci, PackedVector2Array([
+			Vector2(tx - tw * 0.5, -th * 0.55), Vector2(tx + tw * 0.5, -th * 0.55),
+			Vector2(tx + tw * 0.7, 10), Vector2(tx - tw * 0.7, 10)]), Palette.BG_NEAR_DARK.darkened(0.08))
+		var seed: int = t.seed
+		var dark := DrawUtil.blob_points(Vector2(tx + tr * 0.12, -th + tr * 0.1), Vector2(tr, tr * 0.86), seed, 0.1, 5)
+		DrawUtil.fill(ci, dark, Palette.BG_NEAR_DARK)
+		var main := DrawUtil.blob_points(Vector2(tx - tr * 0.05, -th - tr * 0.05), Vector2(tr * 0.9, tr * 0.78), seed + 1, 0.1, 6)
+		DrawUtil.fill_vgrad(ci, main, Palette.BG_NEAR.lightened(0.14), Palette.BG_NEAR, -th - tr, -th + tr * 0.6)
+		var lite := DrawUtil.blob_points(Vector2(tx - tr * 0.3, -th - tr * 0.35), Vector2(tr * 0.38, tr * 0.3), seed + 2, 0.12, 4)
+		DrawUtil.fill(ci, lite, Palette.with_alpha(Palette.BG_NEAR.lightened(0.28), 0.8))
+	# 林下灌木带
+	var under := _canopy(sp, -6.0, 22.0, 40.0, Vector2(26.0, 44.0), 44)
+	DrawUtil.fill_vgrad(ci, under, Palette.BG_NEAR_DARK.lightened(0.06), Palette.BG_NEAR_DARK.darkened(0.12), -50.0, 30.0, 0.0)

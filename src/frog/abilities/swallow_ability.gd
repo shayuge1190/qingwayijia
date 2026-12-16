@@ -126,8 +126,8 @@ func is_busy() -> bool:
 
 func status_text() -> String:
 	if held:
-		return "嘴里有东西（%.1fs）— 按 能力：瞄准喷出" % _time_left
-	return "按 能力：吞下身前的蛙 / 球；再按：吐出"
+		return "含着呢 %.1f 秒 · 按能力吐" % _time_left
+	return "按一下：吞 / 再按：吐"
 
 
 func _mouth_world() -> Vector2:

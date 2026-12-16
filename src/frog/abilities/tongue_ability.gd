@@ -162,12 +162,12 @@ func is_busy() -> bool:
 
 func status_text() -> String:
 	match state:
-		State.CHARGE: return "蓄力中…（按得越久舌头越长，松手射出）"
-		State.TUG: return "拔河！跟着节拍按 跳（赢了把对方拉过来）"
-		State.STICK_WORLD: return "勾住了，被拉过去…"
-		State.STICK_PROP: return "拽住球了！"
+		State.CHARGE: return "蓄力中 · 松手射舌头"
+		State.TUG: return "拔河！踩拍按「跳」"
+		State.STICK_WORLD: return "勾住了，拉过去～"
+		State.STICK_PROP: return "拽住果子了！"
 		State.EXTEND, State.RETRACT: return "舌头出击！"
-		_: return "长按 能力：蓄力吐舌头（粘墙荡过去 / 粘同伴拔河 / 拽球）"
+		_: return "长按：蓄力吐舌头"
 
 
 func _mouth_world() -> Vector2:
@@ -191,12 +191,16 @@ func _is_sticky(collider: Object) -> bool:
 func _draw() -> void:
 	var from := to_local(_mouth_world())
 	if state == State.CHARGE:
-		# 预览线：显示松手能射多远（随蓄力变长）
+		# 瞄准预览：一串由大到小的点，长度 = 松手能射多远（随蓄力变长）
 		var preview := lerpf(MIN_LEN, MAX_LEN, charge)
 		var aim := frog.input.aim_or(Vector2(frog.facing, -0.12)).normalized()
+		var n := int(preview / 22.0)
+		for i in range(1, n + 1):
+			var p := from + aim * (preview * float(i) / float(n))
+			var r := lerpf(3.6, 2.2, float(i) / float(n))
+			DrawUtil.stroked_circle(self, p, r, Palette.with_alpha(Color.WHITE, 0.9), Palette.with_alpha(Palette.TONGUE_DARK, 0.9), 1.6)
 		var tip := from + aim * preview
-		self.draw_dashed_line(from, tip, Color(Palette.TONGUE.r, Palette.TONGUE.g, Palette.TONGUE.b, 0.5), 3.0, 10.0, true)
-		DrawUtil.circle(self, tip, 5.0, Color(1, 1, 1, 0.7), Palette.TONGUE, 2.0)
+		self.draw_arc(tip, 9.0, 0.0, TAU, 24, Palette.with_alpha(Palette.TONGUE_DARK, 0.85), 2.2, true)
 		return
 	if state == State.IDLE:
 		return
@@ -205,7 +209,14 @@ func _draw() -> void:
 		tip2 = from + _dir * _len
 	else:
 		tip2 = to_local(_anchor)
-	var mid := from.lerp(tip2, 0.5) + Vector2(0, 6)
-	DrawUtil.thick_line(self, from, mid, Palette.TONGUE, 9.0)
-	DrawUtil.thick_line(self, mid, tip2, Palette.TONGUE, 9.0)
-	DrawUtil.circle(self, tip2, 8.0, Palette.TONGUE)
+	# 舌头：一条略下垂的平滑曲线（越长垂得越多，拉紧时几乎变直）
+	var dist := from.distance_to(tip2)
+	var taut := state == State.TUG or state == State.STICK_WORLD
+	var sag := clampf(dist * (0.05 if taut else 0.12), 0.0, 26.0)
+	var ctrl := from.lerp(tip2, 0.5) + Vector2(0, sag)
+	var pts := DrawUtil.qbezier(from, ctrl, tip2, 18)
+	DrawUtil.thick_polyline(self, pts, Palette.TONGUE, 9.0, Palette.OUTLINE, 2.5)
+	self.draw_polyline(pts, Palette.with_alpha(Color.WHITE, 0.35), 2.2, true)
+	# 黏黏的舌尖
+	DrawUtil.stroked_circle(self, tip2, 9.0, Palette.TONGUE, Palette.OUTLINE, 2.5)
+	self.draw_circle(tip2 + Vector2(-2.8, -3.0), 2.8, Palette.with_alpha(Color.WHITE, 0.7), true, -1.0, true)

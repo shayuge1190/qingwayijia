@@ -84,6 +84,6 @@ func is_busy() -> bool:
 func status_text() -> String:
 	if charging:
 		if charge >= MAX_CHARGE:
-			return "蓄满！%.1fs 后自动跳走（队友快踩头）" % maxf(0.0, FULL_HOLD - _full_timer)
-		return "蓄力 %d%%（松开远跳；队友可踩头弹飞）" % int(charge / MAX_CHARGE * 100.0)
-	return "长按 能力：蓄力远跳 / 当蹦床"
+			return "蓄满！%.1f 秒后自动跳" % maxf(0.0, FULL_HOLD - _full_timer)
+		return "蓄力 %d%% · 可当蹦床" % int(charge / MAX_CHARGE * 100.0)
+	return "长按：蓄力跳 / 当蹦床"

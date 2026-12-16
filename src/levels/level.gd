@@ -32,6 +32,7 @@ func _ready() -> void:
 
 	build()
 	scenery.horizon_world = ground_y
+	scenery.level_right = level_bounds.end.x
 
 	_spawn_frogs()
 
@@ -53,12 +54,21 @@ func _ready() -> void:
 	hud.setup(frogs, router)
 	hud.hint = _hint_text()
 
+	if "--debug-polys" in OS.get_cmdline_user_args():
+		DrawUtil.debug_polys = true
 	if "--smoke" in OS.get_cmdline_user_args() or "--smoke" in OS.get_cmdline_args():
 		router.enabled = false
 		manager.router = null
 		var bot := SmokeBot.new()
 		bot.frogs = frogs
 		add_child(bot)
+
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot-dir="):
+			var director := ShotDirector.new()
+			director.level = self
+			add_child(director)
+			break
 
 
 ## 子类实现：往 world 里加 Block / Door / Switch / Ball / Egg / Sign，
@@ -104,13 +114,14 @@ func win(_by: Frog) -> void:
 	if _won:
 		return
 	_won = true
-	hud.show_banner("过关！拿到青蛙蛋 🥚")
+	hud.show_banner("找到蛋啦！")
 
 
 # ---- 子类建关用的便捷方法 ----
 
-func add_node(n: Node, pos := Vector2.ZERO) -> Node:
-	if n is Node2D:
+## 加一个节点到世界。pos 不传就保留节点自己的 position（Decor.make 已经设好）
+func add_node(n: Node, pos: Variant = null) -> Node:
+	if n is Node2D and pos != null:
 		(n as Node2D).position = pos
 	world.add_child(n)
 	return n
@@ -151,10 +162,11 @@ func add_door(pos: Vector2, size: Vector2, switches: Array) -> Door:
 	return d
 
 
-func add_sign(pos: Vector2, text: String, sub := "") -> SignPost:
+func add_sign(pos: Vector2, text: String, sub := "", frog_kind := -1) -> SignPost:
 	var s := SignPost.new()
 	s.text = text
 	s.sub = sub
+	s.frog_kind = frog_kind
 	world.add_child(s)
 	s.global_position = pos
 	return s

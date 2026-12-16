@@ -1,71 +1,143 @@
 class_name Palette
-## 全局配色与描边规范（扁平萌系）。
-## 规范三原则：① 统一描边（同一个 OUTLINE + OUTLINE_W，角色/世界/背景都用）
-## ② 明度拉开（背景浅而淡 → 中景 → 前景深而艳；同一材质还分 底/暗/亮 三档）
-## ③ 不要全是圆（世界用带描边的矩形/折线剪影）。
+## 全局配色 / 描边 / 字体规范 ——「暖阳森林」v2
 ##
-## 注意：用户说要换成“我给的新色值”，但消息里没有附具体色值，这里是按诊断
-## （描边统一 + 明度拉开 + 前景比背景更深更艳）配的一套；拿到确切 hex 直接替换即可。
+## 规则：
+##  ① 可玩层（青蛙、地块、机关、UI）统一一种深梅色描边，粗细按层级分档
+##  ② 背景层不描边，靠「大气透视」拉开纵深：越远越浅、越偏蓝、对比越低
+##  ③ 每种材质都有 亮/中/暗 三档，用竖直渐变表现体积，而不是平涂
+## 美术期调色只改这里。
 
-# —— 统一描边 ——
-const OUTLINE := Color("231d2b")       # 近黑，拉满对比
-const OUTLINE_W := 4.0
-const OUTLINE_W_THIN := 3.0
-const OUTLINE_W_BG := 2.5              # 背景用更细的同色描边
+# ───────── 描边 ─────────
+const OUTLINE := Color("3b2a40")       # 深梅色（比纯黑柔和，和暖色调更搭）
+const OUTLINE_W := 3.5                 # 可玩物件
+const OUTLINE_W_THIN := 2.5            # 小部件 / UI
+const OUTLINE_W_BG := 0.0              # 背景不描边（保留常量兼容旧代码）
 
 const WHITE := Color("ffffff")
-const INK := Color("231d2b")
-const MOUTH_INNER := Color("b83a55")
-const TONGUE := Color("ff6f8a")
-const SHADOW := Color(0.14, 0.12, 0.2, 0.22)
-const CHEEK := Color(1.0, 0.46, 0.52, 0.33)
+const INK := Color("3b2a40")
+const INK_SOFT := Color("6b5872")
+const MOUTH_INNER := Color("a8324f")
+const TONGUE := Color("ff6f91")
+const TONGUE_DARK := Color("e04d75")
+const SHADOW := Color(0.16, 0.1, 0.22, 0.28)
+const CHEEK := Color(1.0, 0.42, 0.52, 0.42)
 
-# —— 四只青蛙：身体（中明度）/ 肚皮（高明度，和身体拉开）——
-const FROG_BODY := [Color("58c04a"), Color("ff82b4"), Color("37a6e6"), Color("9566e8")]
-const FROG_BELLY := [Color("d7f3b8"), Color("ffd9ea"), Color("cbebff"), Color("e4d6ff")]
+# ───────── 四只青蛙：亮（头顶）/ 中 / 暗（脚底）/ 肚皮 ─────────
+const FROG_TOP := [Color("9be064"), Color("ffb3d0"), Color("7fd0ff"), Color("c7a6ff")]
+const FROG_BODY := [Color("6cc646"), Color("ff86b4"), Color("4fb0f2"), Color("a07af0")]
+const FROG_BOTTOM := [Color("4a9e36"), Color("e85f92"), Color("3389d6"), Color("7d55d6")]
+const FROG_BELLY := [Color("f1fbd8"), Color("fff1f6"), Color("e9f7ff"), Color("f4eeff")]
+const FROG_BELLY_SHADE := [Color("d7efb0"), Color("ffd6e6"), Color("c9e9ff"), Color("e2d6ff")]
 const FROG_NAMES := ["绿爸", "粉妈", "蓝老大", "紫老二"]
-const FROG_ABILITY := ["长按：蓄力吐舌头", "长按：蓄力远跳 / 当蹦床", "按一下：吞 / 再按：吐", "长按：吸气变气球"]
+const FROG_ABILITY := ["舌头", "蓄力跳", "吞吐", "气球"]
 
-# —— 背景（高明度、低饱和，往后退）——
-const FOREST_SKY := Color("bfe6f0")          # 兼容旧名
-const FOREST_FAR := Color("c3e3b0")          # 兼容旧名
-const FOREST_SKY_TOP := Color("7fc7ef")
-const FOREST_SKY_BOT := Color("d8f0e6")
-const FOREST_HILL_FAR := Color("c3e3b0")     # 远山：最浅
-const FOREST_HILL_MID := Color("9ed48a")     # 中景
-const FOREST_HILL_NEAR := Color("74bd60")    # 近景：三档里最深
-const FOREST_TREE := Color("57a84c")
-const FOREST_TREE_DARK := Color("3f8a39")
-const SUN := Color("ffe98f")
-const CLOUD := Color("f4fbff")
+# ───────── 背景（无描边，大气透视）─────────
+const SKY_TOP := Color("6ec0ee")
+const SKY_MID := Color("b5e3f3")
+const SKY_HORIZON := Color("ffe7c2")
+const SUN_CORE := Color("fffbe8")
+const SUN_GLOW := Color(1.0, 0.93, 0.68, 0.55)
+const CLOUD := Color("ffffff")
+const CLOUD_SHADE := Color("dcefff")
+const BG_FAR := Color("a9d6d3")        # 远山（偏蓝灰）
+const BG_FAR_FOG := Color("d6ede3")
+const BG_MID := Color("88c49a")        # 中景树林
+const BG_MID_FOG := Color("b9ddc0")
+const BG_NEAR := Color("62ab71")       # 近景树林
+const BG_NEAR_DARK := Color("4f9460")
+const HAZE := Color(1.0, 0.96, 0.88, 0.45)
 
-# —— 前景世界（更深更艳，统一描边）——
-const FOREST_GROUND := Color("a06a3c")       # 泥土
-const FOREST_GRASS := Color("6cc24a")        # 草（明显比远山的绿更深更艳）
-const FOREST_WOOD := Color("c48a4a")
-const FOREST_STONE := Color("8e9bac")        # 光滑石头（冷灰蓝）
-const FOREST_LOG := Color("9c6a3f")
-const DOOR := Color("f0a23a")
-const SWITCH_OFF := Color("f3c23c")
-const SWITCH_ON := Color("7fd05f")
-const THORN := Color("b14e66")
-const EGG := Color("eafcff")
-const EGG_CORE := Color("35507a")
-const BALL := Color("ef5a4a")
-const SIGN_BG := Color("fff4dc")
+# ───────── 可玩层材质 ─────────
+const GRASS_TOP := Color("a6e06a")
+const GRASS := Color("72c34a")
+const GRASS_DARK := Color("4d9d3a")
+const DIRT_TOP := Color("b9804f")
+const DIRT := Color("9a6640")
+const DIRT_DEEP := Color("6e4430")
+const PEBBLE := Color("c99a6c")
+const PEBBLE_DARK := Color("82543a")
+
+const WOOD_LIGHT := Color("e8b77d")
+const WOOD := Color("d39a5c")
+const WOOD_DARK := Color("a86f3d")
+const BARK := Color("8a5a36")
+const BARK_DARK := Color("6a4229")
+const RING := Color("f0cf98")
+
+const STONE_LIGHT := Color("d3dbe6")
+const STONE := Color("a7b3c3")
+const STONE_DARK := Color("7f8ca0")
+const MOSS := Color("7cbf55")
+
+const LEAF := Color("5fb34a")
+const LEAF_DARK := Color("3f8a39")
+const LEAF_LIGHT := Color("8fd46a")
+const TRUNK := Color("9b6a43")
+const TRUNK_DARK := Color("75492e")
+const FLOWER_PINK := Color("ff8fb8")
+const FLOWER_YELLOW := Color("ffd65a")
+const FLOWER_WHITE := Color("fffaf0")
+const FLOWER_BLUE := Color("8fc8ff")
+const MUSHROOM := Color("ef5f5a")
+const MUSHROOM_DOT := Color("fff3e6")
+const STEM := Color("fbe9d2")
+
+const GATE := Color("c98a4e")
+const GATE_DARK := Color("9a6236")
+const GATE_METAL := Color("6f6a7d")
+const GOLD := Color("ffcc4d")
+const GOLD_DARK := Color("d99a1e")
+const SWITCH_ON := Color("8ee06a")
+const THORN := Color("8c3f5f")
+const THORN_DARK := Color("5f2440")
+const BRAMBLE := Color("4e7a3d")
+const EGG := Color("eefbff")
+const EGG_SHADE := Color("bfe6f5")
+const EGG_CORE := Color("6cc646")
+const BALL := Color("ef5a52")
+const BALL_DARK := Color("c23d3e")
+const SIGN := Color("e3b07a")
+const SIGN_DARK := Color("b27c4b")
+
+# 兼容旧常量名（地块按颜色选材质）
+const FOREST_GROUND := DIRT
+const FOREST_GRASS := GRASS
+const FOREST_WOOD := WOOD
+const FOREST_STONE := STONE
+const FOREST_LOG := BARK
+const DOOR := GATE
+const SWITCH_OFF := GOLD
+const SIGN_BG := SIGN
+const SUN := SUN_CORE
+
+# ───────── UI ─────────
+const UI_PANEL := Color(1.0, 0.98, 0.94, 0.94)
+const UI_PANEL_EDGE := Color("3b2a40")
+const UI_ACCENT := Color("ffcc4d")
 
 static var _font: Font
+static var _font_bold: Font
 
 
+## 随包开源字体：站酷快乐体 ZCOOL KuaiLe（SIL OFL 1.1，见 assets/fonts/OFL.txt）
+## 缺字时回退系统字体。
 static func font() -> Font:
 	if _font == null:
-		var f := SystemFont.new()
-		f.font_names = PackedStringArray([
+		var fb := SystemFont.new()
+		fb.font_names = PackedStringArray([
 			"Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB",
-			"Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", "sans-serif",
-		])
-		f.font_weight = 700
-		_font = f
+			"Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", "sans-serif"])
+		var f: Font = null
+		if ResourceLoader.exists("res://assets/fonts/ZCOOLKuaiLe-Regular.ttf"):
+			f = load("res://assets/fonts/ZCOOLKuaiLe-Regular.ttf")
+		if f is FontFile:
+			var ff := f as FontFile
+			ff.fallbacks = [fb]
+			ff.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+			ff.hinting = TextServer.HINTING_LIGHT
+			_font = ff
+		else:
+			_font = fb
 	return _font
 
 
@@ -79,3 +151,7 @@ static func darker(c: Color, amount := 0.25) -> Color:
 
 static func lighter(c: Color, amount := 0.2) -> Color:
 	return c.lightened(amount)
+
+
+static func with_alpha(c: Color, a: float) -> Color:
+	return Color(c.r, c.g, c.b, a)
