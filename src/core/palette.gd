@@ -1,55 +1,62 @@
 class_name Palette
-## 全局配色与描边规范（扁平萌系：粗描边、大色块）。
-## 美术期统一在这里调色，不要在各脚本里写死颜色。
+## 全局配色与描边规范（扁平萌系）。
+## 规范三原则：① 统一描边（同一个 OUTLINE + OUTLINE_W，角色/世界/背景都用）
+## ② 明度拉开（背景浅而淡 → 中景 → 前景深而艳；同一材质还分 底/暗/亮 三档）
+## ③ 不要全是圆（世界用带描边的矩形/折线剪影）。
+##
+## 注意：用户说要换成“我给的新色值”，但消息里没有附具体色值，这里是按诊断
+## （描边统一 + 明度拉开 + 前景比背景更深更艳）配的一套；拿到确切 hex 直接替换即可。
 
-const OUTLINE := Color("2e2a3a")
-const OUTLINE_W := 4.0          # 角色/机关描边粗细
-const OUTLINE_W_THIN := 3.0     # 小部件描边粗细
+# —— 统一描边 ——
+const OUTLINE := Color("231d2b")       # 近黑，拉满对比
+const OUTLINE_W := 4.0
+const OUTLINE_W_THIN := 3.0
+const OUTLINE_W_BG := 2.5              # 背景用更细的同色描边
 
 const WHITE := Color("ffffff")
-const INK := Color("2e2a3a")
-const MOUTH_INNER := Color("c9405a")
-const TONGUE := Color("ff5c7a")
-const SHADOW := Color(0.18, 0.16, 0.23, 0.18)
-const CHEEK := Color(1.0, 0.45, 0.5, 0.33)
+const INK := Color("231d2b")
+const MOUTH_INNER := Color("b83a55")
+const TONGUE := Color("ff6f8a")
+const SHADOW := Color(0.14, 0.12, 0.2, 0.22)
+const CHEEK := Color(1.0, 0.46, 0.52, 0.33)
 
-# 四只青蛙：身体色 / 肚皮色
-const FROG_BODY := [Color("6cc95a"), Color("ff8fb6"), Color("55aef0"), Color("a57bea")]
-const FROG_BELLY := [Color("d3f5bf"), Color("ffd8e6"), Color("cfeaff"), Color("e5d8ff")]
+# —— 四只青蛙：身体（中明度）/ 肚皮（高明度，和身体拉开）——
+const FROG_BODY := [Color("58c04a"), Color("ff82b4"), Color("37a6e6"), Color("9566e8")]
+const FROG_BELLY := [Color("d7f3b8"), Color("ffd9ea"), Color("cbebff"), Color("e4d6ff")]
 const FROG_NAMES := ["绿爸", "粉妈", "蓝老大", "紫老二"]
-const FROG_ABILITY := ["长按：伸舌头", "长按：蓄力远跳 / 当蹦床", "按一下：吞 / 再按：吐", "长按：吸气变气球"]
+const FROG_ABILITY := ["长按：蓄力吐舌头", "长按：蓄力远跳 / 当蹦床", "按一下：吞 / 再按：吐", "长按：吸气变气球"]
 
-# 森林世界配色（每个世界一套，后续世界照这个结构加）
-const FOREST_SKY := Color("dcf2e2")
-const FOREST_FAR := Color("b9e0b4")
-const FOREST_GROUND := Color("b98a5e")
-const FOREST_GRASS := Color("7cc96a")
-const FOREST_WOOD := Color("c9905a")
-const FOREST_STONE := Color("9aa6b4")     # 舌头粘不住的石头
-const FOREST_LOG := Color("a8744a")
+# —— 背景（高明度、低饱和，往后退）——
+const FOREST_SKY := Color("bfe6f0")          # 兼容旧名
+const FOREST_FAR := Color("c3e3b0")          # 兼容旧名
+const FOREST_SKY_TOP := Color("7fc7ef")
+const FOREST_SKY_BOT := Color("d8f0e6")
+const FOREST_HILL_FAR := Color("c3e3b0")     # 远山：最浅
+const FOREST_HILL_MID := Color("9ed48a")     # 中景
+const FOREST_HILL_NEAR := Color("74bd60")    # 近景：三档里最深
+const FOREST_TREE := Color("57a84c")
+const FOREST_TREE_DARK := Color("3f8a39")
+const SUN := Color("ffe98f")
+const CLOUD := Color("f4fbff")
 
-# 背景（天空渐变 / 远近山丘 / 树 / 太阳 / 云）
-const FOREST_SKY_TOP := Color("bfe6f0")
-const FOREST_SKY_BOT := Color("eef8e2")
-const FOREST_HILL_FAR := Color("a9d9a0")
-const FOREST_HILL_NEAR := Color("86c777")
-const FOREST_TREE := Color("5fb257")
-const FOREST_TREE_DARK := Color("4c9a47")
-const SUN := Color("fff0a8")
-const CLOUD := Color("fbffff")
-const DOOR := Color("f0a43a")
-const SWITCH_OFF := Color("f6c945")
-const SWITCH_ON := Color("8fd16a")
-const THORN := Color("8a4b5c")
-const EGG := Color("e9fbff")
-const EGG_CORE := Color("3a3550")
-const BALL := Color("ef6b5a")
-const SIGN_BG := Color("fff7e6")
+# —— 前景世界（更深更艳，统一描边）——
+const FOREST_GROUND := Color("a06a3c")       # 泥土
+const FOREST_GRASS := Color("6cc24a")        # 草（明显比远山的绿更深更艳）
+const FOREST_WOOD := Color("c48a4a")
+const FOREST_STONE := Color("8e9bac")        # 光滑石头（冷灰蓝）
+const FOREST_LOG := Color("9c6a3f")
+const DOOR := Color("f0a23a")
+const SWITCH_OFF := Color("f3c23c")
+const SWITCH_ON := Color("7fd05f")
+const THORN := Color("b14e66")
+const EGG := Color("eafcff")
+const EGG_CORE := Color("35507a")
+const BALL := Color("ef5a4a")
+const SIGN_BG := Color("fff4dc")
 
 static var _font: Font
 
 
-## 带中文回退的系统字体（原型期不打包字体文件；美术期换成随包的开源字体）
 static func font() -> Font:
 	if _font == null:
 		var f := SystemFont.new()

@@ -7,6 +7,7 @@ const FLOOR_H := 170.0
 
 
 func build() -> void:
+	ground_y = GY
 	level_bounds = Rect2(-300, -1400, 5300, 2400)
 
 	# 出生点：四蛙挤在起点

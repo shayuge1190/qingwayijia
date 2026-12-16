@@ -1,12 +1,12 @@
 class_name ScenicBackground
 extends CanvasLayer
-## 代码绘制的多层视差背景：渐变天空 + 带光晕的太阳 + 飞鸟 + 飘动的云 + 远/中/近山丘(带树丛)
-## + 空气中的花粉光点。画在 layer=-10（世界后面），远近层按镜头 x 做视差，产生纵深。
+## 多层视差背景。按规范改：
+##  - 云 / 山改成【折线剪影】：平底多边形 + 顶棱统一描边（不再是一堆圆）
+##  - 修【zoom 基线】：地平线与远景缩放都从镜头 zoom 推出来，镜头拉远拉近都贴着地面
+##
+## horizon_world 由 Level 设成关卡地面顶的世界 y。
 
-var sky_top := Palette.FOREST_SKY_TOP
-var sky_bot := Palette.FOREST_SKY_BOT
-var hill_far := Palette.FOREST_HILL_FAR
-var hill_near := Palette.FOREST_HILL_NEAR
+var horizon_world := 560.0
 
 var _ctrl: Control
 var _t := 0.0
@@ -27,34 +27,35 @@ func _process(delta: float) -> void:
 	_ctrl.queue_redraw()
 
 
-func _cam_x() -> float:
-	var cam := get_viewport().get_camera_2d()
-	return cam.global_position.x if cam else 0.0
-
-
 func _draw_bg() -> void:
 	var s := _ctrl.size
 	if s.x < 2.0:
 		return
-	DrawUtil.vgradient(_ctrl, Rect2(Vector2.ZERO, s), sky_top, sky_bot)
+	DrawUtil.vgradient(_ctrl, Rect2(Vector2.ZERO, s), Palette.FOREST_SKY_TOP, Palette.FOREST_SKY_BOT)
 
-	# 太阳 + 柔和光晕
-	var sun := Vector2(s.x * 0.8, s.y * 0.19)
-	_ctrl.draw_circle(sun, 78.0, Color(1, 0.96, 0.75, 0.22), true, -1.0, true)
-	_ctrl.draw_circle(sun, 58.0, Color(1, 0.95, 0.7, 0.28), true, -1.0, true)
+	var cam := get_viewport().get_camera_2d()
+	var z: float = clampf(cam.zoom.y, 0.2, 3.0) if cam else 1.0
+	var cx: float = cam.global_position.x if cam else 0.0
+	var cy: float = cam.global_position.y if cam else 0.0
+	# zoom 基线：世界地面 y → 屏幕 y（镜头缩放/平移都算进来）
+	var horizon: float = s.y * 0.5 + (horizon_world - cy) * z
+
+	# 太阳 + 光晕（天上，固定屏幕位置）
+	var sun := Vector2(s.x * 0.8, minf(horizon - 120.0 * z, s.y * 0.26))
+	_ctrl.draw_circle(sun, 72.0, Color(1, 0.95, 0.72, 0.22), true, -1.0, true)
 	_ctrl.draw_circle(sun, 42.0, Palette.SUN, true, -1.0, true)
 
-	var camx := _cam_x()
 	_draw_birds(s)
-	_draw_clouds(s, camx)
-	_draw_hills(s, s.y * 0.56, -camx * 0.05, 90.0, hill_far, 0)       # 远山
-	_draw_hills(s, s.y * 0.68, -camx * 0.11, 120.0, Palette.darker(hill_near, 0.06), 1)  # 中景
-	_draw_hills(s, s.y * 0.80, -camx * 0.2, 140.0, hill_near, 2)      # 近景(带树+灌木)
+	_draw_clouds(s)
+	# 三层山丘：基线贴着地平线、幅度随 zoom 缩放、越近描边越粗
+	_draw_hill(s, horizon + 4.0 * z, 70.0 * z, 540.0, 0.05, cx, z, Palette.FOREST_HILL_FAR, 1.5, 0)
+	_draw_hill(s, horizon + 20.0 * z, 96.0 * z, 470.0, 0.11, cx, z, Palette.FOREST_HILL_MID, 2.0, 1)
+	_draw_hill(s, horizon + 40.0 * z, 118.0 * z, 400.0, 0.2, cx, z, Palette.FOREST_HILL_NEAR, Palette.OUTLINE_W_BG, 2)
 	_draw_pollen(s)
 
 
 func _draw_birds(s: Vector2) -> void:
-	var col := Color(0.25, 0.23, 0.3, 0.55)
+	var col := Color(0.2, 0.17, 0.25, 0.6)
 	for i in 3:
 		var bx := fposmod(-_t * 16.0 + i * 420.0, s.x + 160.0) - 80.0
 		var by := s.y * (0.16 + 0.05 * float(i % 3)) + sin(_t * 0.8 + i) * 6.0
@@ -63,70 +64,77 @@ func _draw_birds(s: Vector2) -> void:
 			Vector2(bx - 9, by + flap), Vector2(bx, by - 3), Vector2(bx + 9, by + flap)]), col, 2.0, true)
 
 
-func _draw_clouds(s: Vector2, camx: float) -> void:
-	var drift := _t * 10.0 - camx * 0.03
+func _draw_clouds(s: Vector2) -> void:
+	var drift := _t * 10.0
 	for i in 4:
-		var span := s.x + 260.0
-		var cx := fposmod(i * 360.0 + drift, span) - 130.0
-		var cy := s.y * (0.12 + 0.08 * float(i % 2))
-		_cloud(Vector2(cx, cy), 0.8 + 0.25 * float(i % 3))
-
-
-func _cloud(p: Vector2, sc: float) -> void:
-	var c := Palette.CLOUD
-	_ctrl.draw_rect(Rect2(p + Vector2(-26 * sc, -2 * sc), Vector2(52 * sc, 16 * sc)), c)
-	_ctrl.draw_circle(p, 24 * sc, c, true, -1.0, true)
-	_ctrl.draw_circle(p + Vector2(26 * sc, 4 * sc), 17 * sc, c, true, -1.0, true)
-	_ctrl.draw_circle(p + Vector2(-26 * sc, 4 * sc), 17 * sc, c, true, -1.0, true)
+		var span := s.x + 300.0
+		var p := Vector2(fposmod(i * 360.0 + drift, span) - 150.0, s.y * (0.12 + 0.08 * float(i % 2)))
+		var sc := 0.85 + 0.3 * float(i % 3)
+		# 平底 + 几个起伏的折线剪影云（带统一细描边）
+		var pts := PackedVector2Array([
+			p + Vector2(-32 * sc, 11 * sc), p + Vector2(-32 * sc, 2 * sc),
+			p + Vector2(-19 * sc, -9 * sc), p + Vector2(-5 * sc, -3 * sc),
+			p + Vector2(9 * sc, -13 * sc), p + Vector2(23 * sc, -2 * sc),
+			p + Vector2(33 * sc, 3 * sc), p + Vector2(33 * sc, 11 * sc)])
+		DrawUtil.stroked_shape(_ctrl, pts, Palette.CLOUD, Palette.OUTLINE, Palette.OUTLINE_W_BG)
 
 
 func _draw_pollen(s: Vector2) -> void:
 	var col := Color(1.0, 0.98, 0.72, 0.5)
-	for i in 22:
+	for i in 20:
 		var fx := fposmod(i * 137.0 + _t * (8.0 + float(i % 4) * 4.0), s.x + 40.0) - 20.0
 		var fy := fposmod(i * 71.0 - _t * 6.0, s.y) + sin(_t * 1.3 + i) * 8.0
 		_ctrl.draw_circle(Vector2(fx, fy), 2.0 + float(i % 2), col, true, -1.0, true)
 
 
-func _hill_y(x: float, base_y: float, offset: float, amp: float) -> float:
-	var period := 560.0
-	return base_y - amp * (0.5 + 0.5 * sin((x - offset) / period * TAU))
-
-
-func _draw_hills(s: Vector2, base_y: float, offset: float, amp: float, color: Color, decor: int) -> void:
-	var pts := PackedVector2Array()
-	pts.append(Vector2(-60, s.y + 10))
+func _draw_hill(s: Vector2, base_y: float, amp: float, period: float, parallax: float,
+		cx: float, z: float, color: Color, outline_w: float, decor: int) -> void:
+	var off := cx * parallax * z
+	var per := maxf(80.0, period * z)
+	var ridge := PackedVector2Array()
 	var x := -60.0
 	while x <= s.x + 60.0:
-		pts.append(Vector2(x, _hill_y(x, base_y, offset, amp)))
-		x += 24.0
-	pts.append(Vector2(s.x + 60, s.y + 10))
-	_ctrl.draw_colored_polygon(pts, color)
+		ridge.append(Vector2(x, base_y - amp * (0.5 + 0.5 * sin((x - off) / per * TAU))))
+		x += 20.0
+	# 填充多边形（棱线 + 两角垂到屏幕底）
+	var fill := ridge.duplicate()
+	fill.append(Vector2(s.x + 60.0, s.y + 10.0))
+	fill.append(Vector2(-60.0, s.y + 10.0))
+	_ctrl.draw_colored_polygon(fill, color)
+	# 顶棱统一描边（折线剪影的“边”）
+	_ctrl.draw_polyline(ridge, Palette.OUTLINE, outline_w, true)
 
 	if decor == 0:
 		return
-	var step := 260.0 if decor == 2 else 360.0
-	var sxp := fposmod(offset, step) - step
+	var step := 230.0 * z if decor == 2 else 320.0 * z
+	var sxp := fposmod(off, step) - step
 	var k := 0
 	while sxp < s.x + 40.0:
-		var ty := _hill_y(sxp, base_y, offset, amp)
+		var ty := base_y - amp * (0.5 + 0.5 * sin((sxp - off) / per * TAU))
 		if decor == 2 and k % 2 == 0:
-			_bush(Vector2(sxp, ty + 8.0), 0.9 + 0.2 * float(k % 3))
+			_bush(Vector2(sxp, ty + 2.0), z)
 		else:
-			_tree(Vector2(sxp, ty + 6.0), 0.8 + 0.25 * float(k % 2))
+			_pine(Vector2(sxp, ty + 2.0), z)
 		sxp += step
 		k += 1
 
 
-func _tree(base: Vector2, sc: float) -> void:
-	_ctrl.draw_rect(Rect2(base + Vector2(-5 * sc, -32 * sc), Vector2(10 * sc, 38 * sc)), Palette.FOREST_WOOD)
-	_ctrl.draw_circle(base + Vector2(0, -56 * sc), 27 * sc, Palette.FOREST_TREE_DARK, true, -1.0, true)
-	_ctrl.draw_circle(base + Vector2(-16 * sc, -44 * sc), 19 * sc, Palette.FOREST_TREE, true, -1.0, true)
-	_ctrl.draw_circle(base + Vector2(16 * sc, -44 * sc), 19 * sc, Palette.FOREST_TREE, true, -1.0, true)
-	_ctrl.draw_circle(base + Vector2(0, -66 * sc), 21 * sc, Palette.FOREST_TREE, true, -1.0, true)
+## 松树：两层三角（折线剪影，不是圆）
+func _pine(base: Vector2, z: float) -> void:
+	_ctrl.draw_rect(Rect2(base + Vector2(-3 * z, -6 * z), Vector2(6 * z, 12 * z)), Palette.FOREST_WOOD)
+	for layer in 2:
+		var cy := base.y - (4.0 + layer * 12.0) * z
+		var hw := (22.0 - layer * 5.0) * z
+		var h := (20.0 - layer * 2.0) * z
+		DrawUtil.stroked_shape(_ctrl, PackedVector2Array([
+			Vector2(base.x - hw, cy), Vector2(base.x + hw, cy), Vector2(base.x, cy - h)]),
+			Palette.FOREST_TREE if layer == 1 else Palette.FOREST_TREE_DARK, Palette.OUTLINE, Palette.OUTLINE_W_BG)
 
 
-func _bush(base: Vector2, sc: float) -> void:
-	_ctrl.draw_circle(base + Vector2(-16 * sc, 0), 16 * sc, Palette.FOREST_TREE_DARK, true, -1.0, true)
-	_ctrl.draw_circle(base + Vector2(16 * sc, 0), 16 * sc, Palette.FOREST_TREE_DARK, true, -1.0, true)
-	_ctrl.draw_circle(base + Vector2(0, -8 * sc), 20 * sc, Palette.FOREST_TREE, true, -1.0, true)
+## 灌木：起伏折线小丘（不是两个圆）
+func _bush(base: Vector2, z: float) -> void:
+	var w := 22.0 * z
+	DrawUtil.stroked_shape(_ctrl, PackedVector2Array([
+		base + Vector2(-w, 2 * z), base + Vector2(-w * 0.6, -10 * z), base + Vector2(-w * 0.15, -4 * z),
+		base + Vector2(w * 0.3, -12 * z), base + Vector2(w * 0.7, -3 * z), base + Vector2(w, 2 * z)]),
+		Palette.FOREST_TREE_DARK, Palette.OUTLINE, Palette.OUTLINE_W_BG)

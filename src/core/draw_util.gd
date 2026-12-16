@@ -3,8 +3,6 @@ class_name DrawUtil
 
 const ELLIPSE_SEGMENTS := 64
 
-static var _box_cache := {}
-
 
 static func ellipse_points(center: Vector2, radii: Vector2, segments := ELLIPSE_SEGMENTS) -> PackedVector2Array:
 	var pts := PackedVector2Array()
@@ -33,21 +31,55 @@ static func circle(ci: CanvasItem, center: Vector2, radius: float, fill: Color,
 		ci.draw_arc(center, radius, 0.0, TAU, 48, outline, width, true)
 
 
-## 圆角矩形（粗描边）。StyleBox 按参数缓存，避免每帧 new。
+## 统一描边包装：先填充多边形，再沿闭合轮廓描同一条粗边。
+## 规范要求所有“世界”绘制都走它（或下面基于它的 stroked_* / rounded_rect）。
+static func stroked_shape(ci: CanvasItem, points: PackedVector2Array, fill: Color,
+		outline := Palette.OUTLINE, width := Palette.OUTLINE_W) -> void:
+	if points.size() < 3:
+		return
+	ci.draw_colored_polygon(points, fill)
+	if width > 0.0:
+		var loop := points.duplicate()
+		loop.append(points[0])
+		ci.draw_polyline(loop, outline, width, true)
+
+
+static func _arc_into(pts: PackedVector2Array, center: Vector2, r: float, a0: float, a1: float, seg: int) -> void:
+	for i in range(seg + 1):
+		var a: float = lerpf(a0, a1, float(i) / float(seg))
+		pts.append(center + Vector2(cos(a), sin(a)) * r)
+
+
+## 圆角矩形的轮廓点（顺时针）
+static func rrect_points(rect: Rect2, radius: float, seg := 6) -> PackedVector2Array:
+	var rr: float = minf(radius, minf(rect.size.x, rect.size.y) * 0.5)
+	var pts := PackedVector2Array()
+	_arc_into(pts, rect.position + Vector2(rr, rr), rr, PI, PI * 1.5, seg)                 # 左上
+	_arc_into(pts, Vector2(rect.end.x - rr, rect.position.y + rr), rr, PI * 1.5, TAU, seg) # 右上
+	_arc_into(pts, rect.end - Vector2(rr, rr), rr, 0.0, PI * 0.5, seg)                     # 右下
+	_arc_into(pts, Vector2(rect.position.x + rr, rect.end.y - rr), rr, PI * 0.5, PI, seg)  # 左下
+	return pts
+
+
+static func stroked_rrect(ci: CanvasItem, rect: Rect2, fill: Color, radius := 10.0,
+		outline := Palette.OUTLINE, width := Palette.OUTLINE_W) -> void:
+	stroked_shape(ci, rrect_points(rect, radius), fill, outline, width)
+
+
+static func stroked_ellipse(ci: CanvasItem, center: Vector2, radii: Vector2, fill: Color,
+		outline := Palette.OUTLINE, width := Palette.OUTLINE_W) -> void:
+	stroked_shape(ci, ellipse_points(center, radii), fill, outline, width)
+
+
+static func stroked_circle(ci: CanvasItem, center: Vector2, r: float, fill: Color,
+		outline := Palette.OUTLINE, width := Palette.OUTLINE_W) -> void:
+	stroked_shape(ci, ellipse_points(center, Vector2(r, r)), fill, outline, width)
+
+
+## 圆角矩形（粗描边）。保留旧签名，内部统一走 stroked_rrect。
 static func rounded_rect(ci: CanvasItem, rect: Rect2, fill: Color, radius := 8,
 		outline := Palette.OUTLINE, width := int(Palette.OUTLINE_W)) -> void:
-	var key := "%s|%d|%s|%d" % [fill.to_html(), radius, outline.to_html(), width]
-	var sb: StyleBoxFlat = _box_cache.get(key)
-	if sb == null:
-		sb = StyleBoxFlat.new()
-		sb.bg_color = fill
-		sb.set_corner_radius_all(radius)
-		sb.set_border_width_all(width)
-		sb.border_color = outline
-		sb.anti_aliasing = true
-		sb.corner_detail = 6
-		_box_cache[key] = sb
-	ci.draw_style_box(sb, rect)
+	stroked_rrect(ci, rect, fill, float(radius), outline, float(width))
 
 
 ## 带描边的粗线（舌头、绳子）

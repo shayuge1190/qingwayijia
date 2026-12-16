@@ -8,6 +8,7 @@ extends Node2D
 const FrogScript := preload("res://src/frog/frog.gd")
 
 var world: Node2D
+var scenery: ScenicBackground
 var manager: FrogManager
 var router: InputRouter
 var camera: CoopCamera
@@ -16,11 +17,12 @@ var frogs: Array[Frog] = []
 
 var spawn_points: Array[Vector2] = []
 var level_bounds := Rect2(-200, -1200, 5000, 2200)
+var ground_y := 560.0            # 地面顶的世界 y，供背景把地平线对齐（子类在 build() 里设）
 var _won := false
 
 
 func _ready() -> void:
-	var scenery := ScenicBackground.new()
+	scenery = ScenicBackground.new()
 	scenery.name = "ScenicBackground"
 	add_child(scenery)
 
@@ -29,6 +31,7 @@ func _ready() -> void:
 	add_child(world)
 
 	build()
+	scenery.horizon_world = ground_y
 
 	_spawn_frogs()
 

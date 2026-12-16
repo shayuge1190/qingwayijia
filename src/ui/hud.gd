@@ -45,14 +45,13 @@ func _draw_hud() -> void:
 	DrawUtil.rounded_rect(ci, Rect2(vp.x * 0.5 - 360, 10, 720, 34), Color(1, 1, 1, 0.82), 10)
 	DrawUtil.label(ci, Vector2(vp.x * 0.5, 20), hint, 16, Palette.INK, Color(1, 1, 1, 0.0), 0)
 
-	# 四只蛙状态卡
-	var card_w := 300.0
-	var gap := 12.0
-	var total := frogs.size() * card_w + (frogs.size() - 1) * gap
-	var x := (vp.x - total) * 0.5
-	for i in frogs.size():
-		_draw_card(ci, Vector2(x, vp.y - 86), card_w, i)
-		x += card_w + gap
+	# 左下角竖排小头像
+	var card_w := 250.0
+	var row_h := 44.0
+	var n := frogs.size()
+	var top := vp.y - 14.0 - n * row_h
+	for i in n:
+		_draw_card(ci, Vector2(14.0, top + i * row_h), card_w, i)
 
 	# 拔河条
 	var tug := _active_tug()
@@ -70,22 +69,23 @@ func _draw_hud() -> void:
 func _draw_card(ci: Control, pos: Vector2, w: float, idx: int) -> void:
 	var f := frogs[idx]
 	var connected := f.input.connected
-	var bg := Color(1, 1, 1, 0.85 if connected else 0.5)
-	DrawUtil.rounded_rect(ci, Rect2(pos, Vector2(w, 72)), bg, 12, Palette.FROG_BODY[idx], 4)
+	var bg := Color(1, 1, 1, 0.82 if connected else 0.45)
+	DrawUtil.rounded_rect(ci, Rect2(pos, Vector2(w, 38)), bg, 10, Palette.FROG_BODY[idx], 3)
 	# 小青蛙头像
-	var hc := pos + Vector2(28, 36)
-	DrawUtil.circle(ci, hc, 20, Palette.FROG_BODY[idx])
-	DrawUtil.circle(ci, hc + Vector2(-7, -4), 6, Palette.WHITE)
-	DrawUtil.circle(ci, hc + Vector2(7, -4), 6, Palette.WHITE)
-	ci.draw_circle(hc + Vector2(-7, -4), 3, Palette.INK, true, -1.0, true)
-	ci.draw_circle(hc + Vector2(7, -4), 3, Palette.INK, true, -1.0, true)
-	# 名字 + 设备
+	var hc := pos + Vector2(21, 19)
+	DrawUtil.stroked_circle(ci, hc, 14, Palette.FROG_BODY[idx])
+	DrawUtil.stroked_circle(ci, hc + Vector2(-5, -5), 5, Palette.WHITE, Palette.OUTLINE, 1.5)
+	DrawUtil.stroked_circle(ci, hc + Vector2(6, -5), 5, Palette.WHITE, Palette.OUTLINE, 1.5)
+	ci.draw_circle(hc + Vector2(-5, -5), 2.2, Palette.INK, true, -1.0, true)
+	ci.draw_circle(hc + Vector2(6, -5), 2.2, Palette.INK, true, -1.0, true)
+	# 名字 + 设备 / 能力状态（两行）
+	var tx := pos.x + 40.0
+	var tw := w - 46.0
 	var devs := router.device_labels(idx) if router else PackedStringArray()
 	var dev_txt := "、".join(devs) if devs.size() > 0 else "无设备"
-	DrawUtil.label(ci, pos + Vector2(w * 0.5 + 24, 20), "%s · %s" % [Palette.FROG_NAMES[idx], dev_txt], 16, Palette.INK, Color(1, 1, 1, 0.0), 0)
-	# 当前能力状态
+	DrawUtil.label(ci, Vector2(tx + tw * 0.5, pos.y + 11), "%s · %s" % [Palette.FROG_NAMES[idx], dev_txt], 13, Palette.INK, Color(1, 1, 1, 0.0), 0, tw)
 	var st := f.ability.status_text() if f.ability else ""
-	DrawUtil.label(ci, pos + Vector2(w * 0.5 + 24, 48), st, 13, Palette.darker(Palette.INK, -0.1), Color(1, 1, 1, 0.0), 0)
+	DrawUtil.label(ci, Vector2(tx + tw * 0.5, pos.y + 27), st, 10, Palette.INK, Color(1, 1, 1, 0.0), 0, tw)
 
 
 func _draw_tug(ci: Control, tug: TugContest, vp: Vector2) -> void:
