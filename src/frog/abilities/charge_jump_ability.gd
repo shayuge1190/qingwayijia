@@ -26,7 +26,7 @@ func tick(delta: float) -> void:
 		frog.control_scale = 0.0
 		frog.velocity.x = move_toward(frog.velocity.x, 0.0, 2000.0 * delta)
 		var t := charge / MAX_CHARGE
-		frog.squash = Vector2(1.0 + 0.5 * t, 1.0 - 0.42 * t)   # 压扁
+		frog.squash = Vector2(1.0 + 0.38 * t, 1.0 - 0.32 * t)   # 压扁（稍柔和，脚不离地）
 		_try_bounce_riders()
 		# 蓄满后开始倒计时，憋太久自动弹射
 		if charge >= MAX_CHARGE:

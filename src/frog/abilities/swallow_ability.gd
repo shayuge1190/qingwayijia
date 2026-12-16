@@ -23,7 +23,7 @@ func tick(delta: float) -> void:
 			_try_swallow()
 	else:
 		frog.puff = 1.0
-		frog.mouth_open = 0.1
+		frog.mouth_open = 0.0   # 含着东西：闭嘴鼓腮（靠 puff 表现），不张大嘴
 		_time_left -= delta
 		_follow_mouth()
 		if frog.input.ability_pressed:

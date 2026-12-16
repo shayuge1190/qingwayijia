@@ -217,8 +217,10 @@ func _draw() -> void:
 	var hand := Vector2(58.0 * kx, 22.0 * ky)
 	var hand_r := Vector2(15.0 * kx, 13.0 * ky)
 
-	# 地面影子
+	# 地面影子（固定在脚下）
 	DrawUtil.ellipse(self, Vector2(0, RADIUS_Y + 6), Vector2(base.x * 0.95, 8), Palette.SHADOW, none, 0.0)
+	# 挤压时把身体往下顶，脚不离地（影子已画在地面）
+	draw_set_transform(Vector2(0, RADIUS_Y * (1.0 - squash.y)), 0.0, Vector2.ONE)
 
 	# —— 整体剪影：各部件放大一圈画成深色，叠成一整条干净统一描边 ——
 	DrawUtil.ellipse(self, Vector2(-foot.x, foot.y), foot_r + Vector2(ow, ow), o, none, 0.0)
@@ -275,9 +277,11 @@ func _draw_face(r: Vector2, kx: float, ky: float, body: Color, eye: Vector2, eye
 
 	# 嘴巴：张开 → 红嘴 + 舌头；否则一条弯弯的笑
 	if mouth_open > 0.05:
-		var mr := Vector2(r.x * 0.44, r.y * 0.4 * mouth_open + 4)
-		DrawUtil.ellipse(self, Vector2(0, r.y * 0.1), mr, Palette.MOUTH_INNER)
-		self.draw_circle(Vector2(0, r.y * 0.1 + mr.y * 0.45), mr.x * 0.5, Palette.TONGUE, true, -1.0, true)
+		var mh := r.y * 0.36 * mouth_open + r.y * 0.12
+		var mc := Vector2(0, r.y * 0.14)
+		var none2 := Color(0, 0, 0, 0)
+		DrawUtil.ellipse(self, mc, Vector2(r.x * 0.4, mh), Palette.MOUTH_INNER, none2, 0.0)
+		DrawUtil.ellipse(self, mc + Vector2(0, mh * 0.32), Vector2(r.x * 0.24, mh * 0.55), Palette.TONGUE, none2, 0.0)  # 舌头收在嘴里
 	else:
 		var a := Vector2(-26.0 * kx, -2.0 * ky)
 		var b := Vector2(26.0 * kx, -2.0 * ky)
