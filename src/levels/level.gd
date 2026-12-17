@@ -44,6 +44,7 @@ func _ready() -> void:
 	manager.name = "FrogManager"
 	add_child(manager)
 	manager.setup(frogs, router)
+	manager.kill_y = level_bounds.end.y + 200.0
 
 	camera = CoopCamera.new()
 	add_child(camera)
@@ -52,7 +53,6 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(frogs, router)
-	hud.hint = _hint_text()
 
 	if "--debug-polys" in OS.get_cmdline_user_args():
 		DrawUtil.debug_polys = true
@@ -114,7 +114,9 @@ func win(_by: Frog) -> void:
 	if _won:
 		return
 	_won = true
-	hud.show_banner("找到蛋啦！")
+	for f in frogs:
+		f.happy = true
+	hud.show_banner("找到蛋啦")
 
 
 # ---- 子类建关用的便捷方法 ----
@@ -142,34 +144,43 @@ func add_floor(left_x: float, right_x: float, top_y: float, color := Palette.FOR
 	return add_box(Vector2(left_x, top_y), Vector2(right_x - left_x, h), color)
 
 
-func add_switch(pos: Vector2, required := 1, latching := true, accept_frog := true, accept_prop := true) -> PressureSwitch:
+## 开关和它控制的门用同一种颜色（key 0 = 红，1 = 橙）
+const KEY_COLORS := [[Palette.KEY_RED, Palette.KEY_RED_DARK], [Palette.KEY_AMBER, Palette.KEY_AMBER_DARK]]
+
+
+func add_switch(pos: Vector2, required := 1, latching := true, accept_frog := true, accept_prop := true, key := 0) -> PressureSwitch:
 	var s := PressureSwitch.new()
 	s.required = _scaled_required(required)
 	s.latching = latching
 	s.accept_frog = accept_frog
 	s.accept_prop = accept_prop
+	s.color = KEY_COLORS[key][0]
+	s.color_dark = KEY_COLORS[key][1]
 	world.add_child(s)
 	s.global_position = pos
 	return s
 
 
-func add_door(pos: Vector2, size: Vector2, switches: Array) -> Door:
+func add_door(pos: Vector2, size: Vector2, switches: Array, key := 0) -> Door:
 	var d := Door.new()
 	d.size = size
+	d.color = KEY_COLORS[key][0]
+	d.color_dark = KEY_COLORS[key][1]
 	world.add_child(d)
 	d.global_position = pos
 	d.watch(switches)
 	return d
 
 
-func add_sign(pos: Vector2, text: String, sub := "", frog_kind := -1) -> SignPost:
-	var s := SignPost.new()
-	s.text = text
-	s.sub = sub
-	s.frog_kind = frog_kind
-	world.add_child(s)
-	s.global_position = pos
-	return s
+## 关卡里的提示字（pos = 文字块中心底边）
+func add_hint(pos: Vector2, text: String, sub := "", frog_kind := -1) -> Hint:
+	var h := Hint.new()
+	h.text = text
+	h.sub = sub
+	h.frog_kind = frog_kind
+	world.add_child(h)
+	h.global_position = pos
+	return h
 
 
 func add_ball(pos: Vector2) -> Ball:
@@ -192,7 +203,3 @@ func _scaled_required(required: int) -> int:
 	if GameConfig.player_count <= 2 and required > 1:
 		return maxi(1, required - 1)
 	return required
-
-
-func _hint_text() -> String:
-	return "%d 人局 · 碰到终点的蛋过关 · R 重开 · F2/F4 切 2/4 人难度 · 1~4 / 7~0 切键盘控制的蛙" % GameConfig.player_count

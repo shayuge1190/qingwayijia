@@ -17,7 +17,9 @@ var _full_timer := 0.0
 
 func tick(delta: float) -> void:
 	if frog.external_lock:
-		_cancel()
+		# 被拔河 / 被吞接管：只收回自己的蓄力，不去动别人设置的操控
+		if charging:
+			_cancel()
 		return
 
 	if frog.input.ability_held and (frog.on_floor_cached or charging):

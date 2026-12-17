@@ -34,3 +34,8 @@ func status_text() -> String:
 
 func is_busy() -> bool:
 	return false
+
+
+## 青蛙被钉住（frozen）时还要不要继续 tick（只有正在主持拔河的舌头需要）
+func runs_when_frozen() -> bool:
+	return false

@@ -39,6 +39,8 @@ var blink := 0.0
 
 var active := true                      # 被吞进肚子时 false：不动、不画、不碰撞
 var external_lock := false              # 被别的系统接管（拔河/被吞/被叼住）时，自身能力不触发
+var frozen := false                     # 钉在原地（拔河）：不走、不跳、不受重力，位置由接管方设置
+var happy := false                      # 过关时眯眼笑
 var on_floor_cached := false
 var _coyote := 0.0
 var _jump_buffer := 0.0
@@ -80,8 +82,20 @@ func tick(delta: float) -> Vector2:
 	var before := global_position
 	_decay_visuals(delta)
 	physics_override = false
+	if frozen:
+		# 被钉住：自己完全不动，只让需要的能力（拔河发起方的舌头）继续跑
+		velocity = Vector2.ZERO
+		if ability and ability.runs_when_frozen():
+			ability.tick(delta)
+		queue_redraw()
+		return global_position - before
 	if ability:
 		ability.tick(delta)
+	if frozen:
+		# 能力在这一帧把自己钉住了（比如舌头刚粘到队友开始拔河）：这一帧就不再移动
+		velocity = Vector2.ZERO
+		queue_redraw()
+		return global_position - before
 	_update_timers(delta)
 	_apply_movement(delta)
 
@@ -182,7 +196,31 @@ func set_swallowed(state: bool) -> void:
 
 ## 头顶中心的世界坐标（叠罗汉/载人用）：取画面上眼鼓包的顶，站上去不会陷进去
 func head_point() -> Vector2:
-	return global_position + Vector2(0, FrogArt.top_y(kind, squash, puff) + 2.0)
+	return global_position + Vector2(0, FrogSprite.top_local_y(kind, squash, puff))
+
+
+## 嘴的世界坐标（舌头从这里出来）
+func mouth_world() -> Vector2:
+	return global_position + FrogSprite.mouth_local(kind, squash, puff, facing)
+
+
+## 这个位置能不能放下一只蛙：不和地形重叠，而且脚下踩得到地
+func spot_is_safe(pos: Vector2) -> bool:
+	var space := get_world_2d().direct_space_state
+	var box := RectangleShape2D.new()
+	box.size = Vector2(RADIUS_X * 2.0 - 10.0, RADIUS_Y * 2.0 - 8.0)
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = box
+	q.transform = Transform2D(0.0, pos + Vector2(0, -3))
+	q.collision_mask = Layers.WORLD
+	if not space.intersect_shape(q, 1).is_empty():
+		return false
+	for ox: float in [-RADIUS_X * 0.6, 0.0, RADIUS_X * 0.6]:
+		var a := pos + Vector2(ox, 0.0)
+		var rq := PhysicsRayQueryParameters2D.create(a, a + Vector2(0, RADIUS_Y + 16.0), Layers.WORLD)
+		if not space.intersect_ray(rq).is_empty():
+			return true
+	return false
 
 
 func body_radii() -> Vector2:
@@ -192,7 +230,7 @@ func body_radii() -> Vector2:
 
 # ───────────────────────── 绘制（委托给 FrogArt） ─────────────────────────
 
-var art: FrogArt
+var sprite: FrogSprite
 var _prev_on_floor := true
 var _air_peak_vy := 0.0
 var _look := Vector2(1, 0)
@@ -201,18 +239,33 @@ var _look := Vector2(1, 0)
 func _draw() -> void:
 	if not active:
 		return
-	if art == null:
-		art = FrogArt.new(kind)
+	if sprite == null:
+		sprite = FrogSprite.new(kind)
 	var sq := squash
-	# 空闲时轻微呼吸，静止的蛙也有生气
-	if ability == null or not ability.is_busy():
-		var b := sin((Time.get_ticks_msec() / 1000.0 + kind * 0.7) * 2.4) * 0.025
-		sq = Vector2(sq.x * (1.0 + b), sq.y * (1.0 - b))
-	# 空中按竖直速度拉伸 / 压扁
-	if not on_floor_cached and not (ability != null and ability.is_busy()):
-		var st := clampf(-velocity.y / 900.0, -0.5, 0.6)
-		sq = Vector2(sq.x * (1.0 - 0.12 * st), sq.y * (1.0 + 0.16 * st))
-	art.draw(self, sq, puff, mouth_open, _look, clampf(blink / 0.12, 0.0, 1.0))
+	var busy := ability != null and ability.is_busy()
+	var t := Time.get_ticks_msec() / 1000.0
+	if not frozen and not busy:
+		if on_floor_cached:
+			if absf(velocity.x) > 40.0:
+				# 走路：两帧一蹦一蹦
+				if int(t * 9.0 + kind) % 2 == 0:
+					sq = Vector2(sq.x * 1.04, sq.y * 0.9)
+			elif int(t * 1.5 + kind * 0.4) % 2 == 0:
+				sq = Vector2(sq.x * 1.02, sq.y * 0.94)       # 呼吸
+		else:
+			var st := clampf(-velocity.y / 900.0, -0.5, 0.6)
+			sq = Vector2(sq.x * (1.0 - 0.1 * st), sq.y * (1.0 + 0.14 * st))
+	var look := Vector2i.ZERO
+	if _look.x > 0.5:
+		look.x = 1
+	elif _look.x < -0.5:
+		look.x = -1
+	if _look.y > 0.5:
+		look.y = 1
+	elif _look.y < -0.5:
+		look.y = -1
+	var tex := sprite.texture(sq, puff, mouth_open, look, blink > 0.0, happy, int(facing))
+	draw_texture_rect(tex, FrogSprite.local_rect(), false)
 	if ability:
 		ability.queue_redraw()
 

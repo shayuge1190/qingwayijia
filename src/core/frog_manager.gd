@@ -13,6 +13,8 @@ const SEAT_TOL_DOWN := 18.0
 
 var frogs: Array[Frog] = []
 var router: InputRouter
+var max_spread := 1180.0                 # 整队最大横向间距（≈ 一屏宽 1280 减去两边留白）
+var kill_y := INF                        # 低于这个 y 就算掉出关卡
 var _support := {}                       # frog -> 它脚下踩着的另一只 frog（或 null）
 
 
@@ -40,6 +42,10 @@ func _physics_process(delta: float) -> void:
 	for f in frogs:
 		f.set_meta("riders", riders[f])
 
+	var prev := {}
+	for f in frogs:
+		prev[f] = f.global_position
+
 	# 2) 载体先动：按支撑链拓扑排序
 	var order := _carry_order()
 
@@ -56,6 +62,46 @@ func _physics_process(delta: float) -> void:
 
 	# 5) 蛙与蛙互相推开（并排时不能重叠/穿过；叠在一起的不横推）
 	_separate_frogs()
+
+	# 6) 整队不能散得比一屏还宽：往外走的蛙像撞到屏幕边一样停下
+	_keep_on_screen(prev)
+
+	# 7) 掉出关卡的蛙回复活点
+	_kill_plane()
+
+
+## 任何一只蛙都不能把整队的横向间距拉到 max_spread 以上
+func _keep_on_screen(prev: Dictionary) -> void:
+	for f in frogs:
+		if not f.active or f.frozen:
+			continue
+		var omin := INF
+		var omax := -INF
+		for o in frogs:
+			if o == f or not o.active:
+				continue
+			omin = minf(omin, o.global_position.x)
+			omax = maxf(omax, o.global_position.x)
+		if omin == INF:
+			continue
+		var lo := omax - max_spread
+		var hi := omin + max_spread
+		var px: float = (prev[f] as Vector2).x
+		var x := f.global_position.x
+		if x < lo and x < px:
+			f.global_position.x = maxf(x, minf(px, lo))
+			f.velocity.x = maxf(f.velocity.x, 0.0)
+		elif x > hi and x > px:
+			f.global_position.x = minf(x, maxf(px, hi))
+			f.velocity.x = minf(f.velocity.x, 0.0)
+
+
+func _kill_plane() -> void:
+	for f in frogs:
+		if f.active and not f.frozen and f.global_position.y > kill_y:
+			f.global_position = f.get_meta("respawn", f.global_position)
+			f.velocity = Vector2.ZERO
+			f.toss_time = 0.0
 
 
 ## 没有载体（或载体非蛙）的先走，其乘客后走

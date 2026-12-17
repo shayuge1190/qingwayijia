@@ -45,7 +45,7 @@ func _build_shots() -> void:
 		{"name": "06_slot", "x": 3300.0, "frames": 70},
 		{"name": "07_egg", "x": 4230.0, "frames": 70},
 		# 拔河：绿爸点一下舌头打中右边的粉妈
-		{"name": "08_tug", "x": 900.0, "xs": [-60.0, 70.0, 200.0, 300.0], "frames": 150, "input": func(i: int, f: int) -> Array:
+		{"name": "08_tug", "x": 900.0, "xs": [-60.0, 70.0, -200.0, -280.0], "frames": 150, "input": func(i: int, f: int) -> Array:
 			if i == 0:
 				return [Vector2(1, 0), f == 100 or f == 130, f < 6]
 			if i == 1:
@@ -62,7 +62,22 @@ func _build_shots() -> void:
 				return [Vector2(0.4, 0), false, true]
 			return [Vector2.ZERO, false, false]},
 		{"name": "11_help", "x": 300.0, "frames": 20, "special": "help"},
-		{"name": "12_win", "x": 4230.0, "frames": 50, "special": "win"},
+		# 拔河结束：粉妈（输）被扯到绿爸身边
+		{"name": "13_tug_done", "x": 900.0, "xs": [-60.0, 70.0, -200.0, -280.0], "frames": 380, "input": func(i: int, f: int) -> Array:
+			if i == 0:
+				return [Vector2(1, 0), false, f < 6]
+			return [Vector2.ZERO, false, false]},
+		# 绿爸在峡谷边蓄满力，舌头粘住对岸木桩飞过去（中途 / 落地）
+		{"name": "14_zip", "x": 2046.0, "xs": [0.0, -70.0, -140.0, -210.0], "frames": 50, "input": func(i: int, f: int) -> Array:
+			if i == 0:
+				return [Vector2(1, 0), false, f < 40]
+			return [Vector2.ZERO, false, false]},
+		{"name": "15_zip_done", "x": 2046.0, "xs": [0.0, -70.0, -140.0, -210.0], "frames": 110, "input": func(i: int, f: int) -> Array:
+			if i == 0:
+				return [Vector2(1, 0) if f < 40 else Vector2.ZERO, false, f < 40]
+			return [Vector2.ZERO, false, false]},
+		# 过关横幅放最后（之后不能再拍别的）
+		{"name": "16_win", "x": 4230.0, "frames": 50, "special": "win"},
 	]
 	if only != "":
 		_shots = _shots.filter(func(s: Dictionary) -> bool: return s.name == only)
@@ -84,7 +99,7 @@ func _next() -> void:
 			if tg.tug:
 				tg.tug._release()
 				tg.tug = null
-			tg._hard_reset()
+			tg._reset()
 		f.external_lock = false
 		f.control_scale = 1.0
 		if not f.active:
@@ -128,6 +143,8 @@ func _physics_process(_delta: float) -> void:
 func _capture() -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
+	# 画面是 640x360 的像素图，按 2 倍最近邻放大保存，方便在 GitHub 上看
+	img.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_NEAREST)
 	var path := "%s/%s.png" % [out_dir, _shots[_idx].name]
 	img.save_png(path)
 	print("[SHOT] saved ", path)

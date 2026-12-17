@@ -49,7 +49,7 @@ func _try_swallow() -> void:
 		var col := hit.collider as Node2D
 		if col == null or col == frog:
 			continue
-		if col is Frog and not (col as Frog).active:
+		if col is Frog and (not (col as Frog).active or (col as Frog).external_lock or (col as Frog).frozen):
 			continue
 		var d := mouth.distance_to(col.global_position)
 		# 只吞嘴前方的

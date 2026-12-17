@@ -1,11 +1,11 @@
 class_name Dust
 extends Node2D
-## 起跳 / 落地的一小团尘土（代码绘制、自动消失）。纯视觉，不参与物理。
+## 起跳 / 落地扬起的一小撮像素尘土（2x2 像素的方块往两边飞，变小消失）。纯视觉。
 
 var _t := 0.0
-var _life := 0.45
+var _life := 0.35
 var _power := 1.0
-var _puffs: Array[Dictionary] = []
+var _bits: Array[Dictionary] = []
 
 
 static func spawn(parent: Node, pos: Vector2, power := 1.0) -> void:
@@ -19,13 +19,12 @@ static func spawn(parent: Node, pos: Vector2, power := 1.0) -> void:
 
 
 func _ready() -> void:
-	var n := 3 + int(_power * 3.0)
+	var n := 2 + int(_power * 2.0)
 	for i in n:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		_puffs.append({
-			"v": Vector2(side * randf_range(40.0, 120.0) * _power, -randf_range(10.0, 50.0)),
-			"r": randf_range(4.0, 7.5) * (0.7 + 0.3 * _power),
-			"p": Vector2(side * randf_range(4.0, 14.0), 0.0),
+		_bits.append({
+			"p": Vector2(side * randf_range(6.0, 16.0), -2.0),
+			"v": Vector2(side * randf_range(60.0, 140.0) * _power, -randf_range(20.0, 70.0)),
 		})
 
 
@@ -34,15 +33,14 @@ func _process(delta: float) -> void:
 	if _t >= _life:
 		queue_free()
 		return
-	for p in _puffs:
-		p.p += p.v * delta
-		p.v *= 0.86
+	for b in _bits:
+		b.p += b.v * delta
+		b.v *= 0.85
 	queue_redraw()
 
 
 func _draw() -> void:
 	var k := _t / _life
-	var a := 0.75 * (1.0 - k)
-	for p in _puffs:
-		var r: float = p.r * (1.0 + k * 0.9)
-		draw_circle(p.p + Vector2(0, -r * 0.6), r, Color(1.0, 0.98, 0.92, a), true, -1.0, true)
+	var size_px := 2 if k < 0.5 else 1
+	for b in _bits:
+		Px.dot(self, b.p, Palette.with_alpha(Palette.TERRAIN_DARK, 0.55 * (1.0 - k)), size_px)
