@@ -18,7 +18,8 @@ const DEFAULTS := [
 	{"mouth": Mouth.SMILE, "open": 0.0, "cheek": 0.0, "lid": 0.0},   # 绿爸
 	{"mouth": Mouth.CAT, "open": 0.0, "cheek": 0.0, "lid": 0.0},     # 粉妈
 	{"mouth": Mouth.GRIN, "open": 0.0, "cheek": 0.0, "lid": 0.0},    # 蓝老大：嘴默认更大
-	{"mouth": Mouth.POUT, "open": 0.0, "cheek": 0.45, "lid": 0.36},  # 紫老二：半睁眼、腮帮更鼓
+	# 紫老二：腮帮更鼓 + 小小的“3”字嘟嘴。原定版的半睁眼（死鱼眼）按 2026-12-17 反馈去掉，平时也是大圆眼
+	{"mouth": Mouth.POUT, "open": 0.0, "cheek": 0.45, "lid": 0.0},
 ]
 
 
@@ -38,6 +39,7 @@ class Pose:
 	var arms_up := 0.0              # 举手 0..1
 	var lift := 0.0                 # 身体离地高度（设计单位）
 	var lean := 0.0                 # 身体绕脚底往前倾（弧度，正 = 朝面向的方向）
+	var hop := 0.0                  # 空中：+1 往上蹿（腿往下蹬直）/ -1 往下落（腿张开准备落地）
 	var wind := 0.0                 # 围巾被风吹起 0..1
 	var time := 0.0                 # 秒；气球时脚悬空晃动用
 	var shadow := true
@@ -93,7 +95,9 @@ static func screen_scale_of(ci: CanvasItem) -> float:
 	var vp := ci.get_viewport()
 	if vp == null:
 		return 1.0
-	var xf := vp.get_screen_transform() * ci.get_global_transform_with_canvas()
+	var xf := ci.get_global_transform_with_canvas()
+	if vp is Window:
+		xf = vp.get_screen_transform() * xf            # 根窗口：再乘上窗口拉伸
 	return clampf(absf(xf.get_scale().x), 0.1, 16.0)
 
 
@@ -328,11 +332,17 @@ func _draw_feet(ci: CanvasItem, L: Dictionary, pose: Pose, inflate: float, body_
 	# 压扁时脚往两边撇开（脚本身只压一点，不然看不见）；充气离地时脚吊在身体下面，左右交替晃
 	var splay := clampf((pose.squash.x - 1.0) / 0.4, 0.0, 1.0)
 	var keep := Vector2(pow(pose.squash.x, -0.5), pow(pose.squash.y, -0.6))
+	# 跳在空中像青蛙蹬腿：往上蹿时两只脚并拢往下伸、脚尖朝下；往下落时脚往两边张开准备落地
+	var rise := clampf(pose.hop, 0.0, 1.0)
+	var fall := clampf(-pose.hop, 0.0, 1.0)
 	for sxs: float in [-1.0, 1.0]:
 		var step := sin(pose.walk + (0.0 if sxs > 0.0 else PI)) * pose.walk_amt
 		var swing := sin(pose.time * 5.0 + sxs * 1.3) * inflate
-		var c := Vector2(fc.x * sxs * (1.0 + 0.65 * splay) + swing * 2.0, fc.y + maxf(0.0, step) * 3.0 - absf(swing) * 1.5)
+		var spread := (1.0 + 0.65 * splay) * (1.0 - 0.06 * rise + 0.22 * fall)
+		var c := Vector2(fc.x * sxs * spread + swing * 2.0,
+			fc.y + maxf(0.0, step) * 3.0 - absf(swing) * 1.5 - 4.0 * rise - 1.5 * fall)
 		var rot := -0.28 * sxs - 0.35 * splay * sxs + swing * 0.35   # 脚尖外八字
+		rot += (-0.55 * rise + 0.25 * fall) * sxs
 		_shape(ci, _tp(_ellipse_pts(c, fr * keep, 28, rot)), body_c)
 
 
@@ -340,10 +350,12 @@ func _draw_arms(ci: CanvasItem, L: Dictionary, pose: Pose, inflate: float, mo: f
 	var ap: Vector2 = L.arm_p
 	var length: float = L.arm_len
 	for sxs: float in [-1.0, 1.0]:
-		var swing := sin(pose.walk + (PI if sxs > 0.0 else 0.0)) * 0.45 * pose.walk_amt
-		var up := clampf(pose.arms_up + mo * 0.9, 0.0, 1.0)
-		# 默认手臂斜向下贴着身体；举手时转到斜向上、伸出身体两侧
-		var ang := lerpf(-1.15, 1.05, up) + swing + inflate * 0.35
+		# 走路时手只轻轻前后摆一点（正面看是很小的上下晃），不能像鸟扇翅膀
+		var swing := sin(pose.walk + (PI if sxs > 0.0 else 0.0)) * 0.12 * pose.walk_amt
+		# 举手只在大张嘴吞吐时（参考图下排蓝老大）或 arms_up 指定时；跳起来手不动
+		var up := clampf(pose.arms_up + smoothstep(0.5, 1.0, mo), 0.0, 1.0)
+		# 默认手臂垂在身体两侧、手尖略往外；空中往身上收一点
+		var ang := lerpf(-1.22 - 0.12 * absf(pose.hop), 1.05, up) + swing + inflate * 0.35
 		var dir := Vector2(cos(ang) * sxs, sin(ang))
 		var root := Vector2((ap.x + 2.0 * up) * sxs - dir.x * 3.0, ap.y + 3.0 * up)
 		_shape(ci, _tp(_teardrop(root, dir, length * (1.0 + 0.25 * up), 9.0)), body_c)
@@ -483,13 +495,9 @@ func _draw_mouth(ci: CanvasItem, L: Dictionary, pose: Pose, mouth: int, mo: floa
 					var y := mc.y - absf(sin(t * TAU)) * 2.6
 					pts.append(_t(Vector2(x * k.x, y)))
 			Mouth.POUT:
-				# 紫老二：小小的往下撇的弧（睡不醒、有点不服气）
-				var pw := 8.5
-				for i in 11:
-					var t := float(i) / 10.0
-					var x := lerpf(-pw * 0.5, pw * 0.5, t)
-					var y := mc.y - 1.0 + sin(t * PI) * 2.2 * (1.0 + 0.4 * cheek)
-					pts.append(_t(Vector2(x * k.x, y)))
+				# 紫老二：小小的“3”字嘟嘴（参考图站姿），比充气时的小一号
+				_draw_kiss(ci, mc + Vector2(0, 0.5), k, lw, 0.7)
+				return
 			_:
 				# 小弧线笑
 				for i in 13:
@@ -533,12 +541,12 @@ func _draw_tongue(ci: CanvasItem, L: Dictionary, pose: Pose) -> void:
 
 
 ## “3” 字嘟嘴（紫老二充气时）：两个朝前鼓的小弧
-func _draw_kiss(ci: CanvasItem, mc: Vector2, k: Vector2, lw: float) -> void:
+func _draw_kiss(ci: CanvasItem, mc: Vector2, k: Vector2, lw: float, size := 1.0) -> void:
 	var pts := PackedVector2Array()
 	for i in 17:
 		var t := float(i) / 16.0
-		var y := lerpf(3.6, -3.6, t)
-		var x := absf(sin(t * TAU)) * 3.2 - 1.2
+		var y := lerpf(3.6, -3.6, t) * size
+		var x := (absf(sin(t * TAU)) * 3.2 - 1.2) * size
 		pts.append(_t(Vector2(mc.x + x * k.x, mc.y + y * k.y)))
 	_round_line(ci, pts, lw)
 
@@ -640,9 +648,10 @@ func _draw_flower(ci: CanvasItem, L: Dictionary) -> void:
 		var petal := _tp(_ellipse_pts(c + Vector2(cos(a), sin(a)) * dist, Vector2(pr, pr), 20))
 		ci.draw_colored_polygon(petal, Palette.FROG_OUTLINE)
 		_stroke_loop(ci, petal, _stroke)
+	var ir := maxf(pr - inset, pr * 0.35)                 # 很小的时候描边比花瓣还粗，留一点黄色
 	for i in 5:
 		var a := TAU * float(i) / 5.0 + PI * 0.5
-		_fill(ci, _tp(_ellipse_pts(c + Vector2(cos(a), sin(a)) * dist, Vector2(pr - inset, pr - inset), 20)), Palette.FROG_FLOWER)
+		_fill(ci, _tp(_ellipse_pts(c + Vector2(cos(a), sin(a)) * dist, Vector2(ir, ir), 20)), Palette.FROG_FLOWER)
 	var core := _tp(_ellipse_pts(c, Vector2(3.0, 3.0), 18))
 	ci.draw_colored_polygon(core, Palette.FROG_FLOWER_CORE)
 	_stroke_loop(ci, core, _stroke * 0.55)

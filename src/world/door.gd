@@ -9,6 +9,10 @@ extends StaticBody2D
 @export var color_dark := Palette.KEY_RED_DARK
 
 var switches: Array[PressureSwitch] = []
+var any := false                     # true：任意一个开关按下就开；false：全部按下才开
+var linger := 0.0                    # 开关松开后门还多开几秒（门上一根小条倒计时）
+var _cond := false
+var _linger_t := 0.0
 var _open := false
 var _slide := 0.0
 var _shape: CollisionShape2D
@@ -38,14 +42,24 @@ func watch(list: Array) -> void:
 
 func _evaluate() -> void:
 	var all := not switches.is_empty()
+	var one := false
 	for s in switches:
-		if not s.pressed:
+		if s.pressed:
+			one = true
+		else:
 			all = false
-			break
-	_open = all
+	_cond = one if any else all
+	if _cond:
+		_open = true
+		_linger_t = linger
 
 
 func _physics_process(delta: float) -> void:
+	if not _cond and _open:
+		_linger_t -= delta
+		if _linger_t <= 0.0:
+			_open = false
+		queue_redraw()
 	var target := 1.0 if _open else 0.0
 	var before := _slide
 	_slide = move_toward(_slide, target, delta * 1.8)
@@ -61,6 +75,12 @@ func _draw() -> void:
 	var top := -half.y + size.y * _slide
 	if top >= ground - Px.U:
 		return
+	# 松开后还开着的几秒：门顶上一根和门同色的条，越来越短
+	if linger > 0.0 and _open and not _cond:
+		var k := clampf(_linger_t / linger, 0.0, 1.0)
+		var bw := size.x + Px.U * 8.0
+		Px.rect(self, Rect2(Vector2(-bw * 0.5, -half.y - Px.U * 5.0), Vector2(bw, Px.U * 3.0)), Palette.with_alpha(color_dark, 0.5))
+		Px.rect(self, Rect2(Vector2(-bw * 0.5, -half.y - Px.U * 5.0), Vector2(bw * k, Px.U * 3.0)), color)
 	var panel := Rect2(Vector2(-half.x, top), Vector2(size.x, ground - top))
 	Px.rrect(self, panel, color_dark, 1)
 	Px.rect(self, Px.srect(panel).grow(-Px.U), color)

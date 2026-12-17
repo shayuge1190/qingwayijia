@@ -17,6 +17,8 @@ const TERRAIN := Color("59bb69")
 const TERRAIN_DARK := Color("3c9450")
 const SLIPPERY := Color("a7bdd3")           # 光滑石头：舌头粘不住
 const SLIPPERY_SHINE := Color("dbe7f2")
+const PLATFORM := Color("d9a066")           # 会动的木板（和地形不同色，一眼看出它会动）
+const PLATFORM_DARK := Color("a8723f")
 
 # ───────── 四只青蛙（矢量麻薯团，《青蛙找蛋-角色设计参考-20261217》）─────────
 # 配色 / 描边 / 尺寸 / 部件位置全部在这里；改造型只改这一段，不动画法代码。
@@ -91,6 +93,8 @@ const KEY_RED := Color("ff6b6b")
 const KEY_RED_DARK := Color("c84a50")
 const KEY_AMBER := Color("ffb43c")
 const KEY_AMBER_DARK := Color("c7801c")
+const KEY_BLUE := Color("4b6fd6")           # 第三种开关色（深蓝，和光滑石头的灰蓝、蓝老大的天蓝都分得开）
+const KEY_BLUE_DARK := Color("324c9e")
 const SWITCH_BASE := Color("6e6a7c")
 const THORN := Color("8b3c64")
 const THORN_TIP := Color("d0628f")

@@ -10,6 +10,8 @@ extends Node2D
 const SEAT_X := Frog.RADIUS_X * 0.95     # 头顶可站宽度（半宽）
 const SEAT_TOL_UP := 10.0
 const SEAT_TOL_DOWN := 18.0
+const CATCH_X := 700.0                   # 没人控制的蛙落后多远（横向）就跟上来：大约出了屏幕
+const CATCH_Y := 520.0
 
 var frogs: Array[Frog] = []
 var router: InputRouter
@@ -63,11 +65,48 @@ func _physics_process(delta: float) -> void:
 	# 5) 蛙与蛙互相推开（并排时不能重叠/穿过；叠在一起的不横推）
 	_separate_frogs()
 
-	# 6) 整队不能散得比一屏还宽：往外走的蛙像撞到屏幕边一样停下
+	# 6) 人比蛙少时：没人控制、落得太远的蛙跟上来
+	_catch_up()
+
+	# 7) 整队不能散得比一屏还宽：往外走的蛙像撞到屏幕边一样停下
 	_keep_on_screen(prev)
 
-	# 7) 掉出关卡的蛙回复活点
+	# 8) 掉出关卡的蛙回复活点
 	_kill_plane()
+
+
+## 没人控制的蛙（人比蛙少）离最近的有人控制的蛙太远（出了屏幕）→ 一跳出现在它身边的实地上。
+## 只在屏幕外才跟，屏幕里的解谜不会被“白送”；正在被吞、拔河、乘着别的蛙的不动。
+func _catch_up() -> void:
+	var leaders: Array[Frog] = []
+	for f in frogs:
+		if f.active and f.input.connected:
+			leaders.append(f)
+	if leaders.is_empty() or leaders.size() == frogs.size():
+		return
+	for f in frogs:
+		if f.input.connected or not f.active or f.frozen or f.external_lock or _support.get(f) != null:
+			continue
+		var best: Frog
+		var best_d := INF
+		for l in leaders:
+			var d := f.global_position.distance_to(l.global_position)
+			if d < best_d:
+				best_d = d
+				best = l
+		var off := best.global_position - f.global_position
+		if absf(off.x) < CATCH_X and absf(off.y) < CATCH_Y:
+			continue
+		var base := best.last_ground if best.last_ground != Vector2.ZERO else best.global_position
+		var side := -signf(off.x) if off.x != 0.0 else -1.0
+		for k: float in [1.0, -1.0, 2.0, -2.0]:
+			var p := base + Vector2(side * k * (Frog.RADIUS_X * 2.0 + 6.0), 0.0)
+			if f.spot_is_safe(p):
+				f.global_position = p
+				f.velocity = Vector2.ZERO
+				f.toss_time = 0.0
+				Dust.spawn(f.get_parent(), p + Vector2(0, Frog.RADIUS_Y), 0.8)
+				break
 
 
 ## 任何一只蛙都不能把整队的横向间距拉到 max_spread 以上

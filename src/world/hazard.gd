@@ -10,7 +10,7 @@ extends Area2D
 
 func _ready() -> void:
 	collision_layer = Layers.TRIGGERS
-	collision_mask = Layers.FROGS
+	collision_mask = Layers.FROGS | Layers.PROPS
 	var s := CollisionShape2D.new()
 	var r := RectangleShape2D.new()
 	r.size = size
@@ -21,6 +21,9 @@ func _ready() -> void:
 
 
 func _on_body(b: Node) -> void:
+	if b is Ball:
+		(b as Ball).reset()
+		return
 	var f := b as Frog
 	if f == null or not f.active or f.frozen:
 		return

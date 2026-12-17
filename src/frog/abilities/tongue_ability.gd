@@ -58,7 +58,9 @@ func tick(delta: float) -> void:
 				_take_control()
 		State.CHARGE:
 			charge = minf(1.0, charge + delta / CHARGE_TIME)
-			_aim = _read_aim()
+			# 只在按着方向时改瞄准；松开方向就保持最后瞄的方向（方向键和能力键同一帧松开也不会变成平射）
+			if frog.input.move.length() > 0.35:
+				_aim = _read_aim()
 			if absf(_aim.x) > 0.2:
 				frog.facing = signf(_aim.x)
 			frog.mouth_open = 0.3

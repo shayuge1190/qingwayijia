@@ -180,12 +180,20 @@ func _draw_states(c: CanvasItem) -> void:
 	p = FrogArt.Pose.new(); p.tongue_len = 46.0; p.tongue_angle = PI * 0.5; p.look = Vector2(0, 1); cells.append([0, p, "舌头 朝上"])
 	p = FrogArt.Pose.new(); p.tongue_len = 52.0; p.tongue_angle = PI * 0.25; p.look = Vector2(0.7, 0.7); cells.append([0, p, "舌头 斜上"])
 	p = FrogArt.Pose.new(); p.facing = -1.0; p.look = Vector2(-1, 0); cells.append([0, p, "朝左"])
+	# 第三行：跳起来（青蛙蹬腿，不扇手）
+	p = FrogArt.Pose.new(); p.hop = 1.0; p.lift = 18.0; p.squash = Vector2(0.94, 1.08); p.shadow = false; cells.append([0, p, "起跳 往上蹿"])
+	p = FrogArt.Pose.new(); p.hop = 0.0; p.lift = 30.0; p.shadow = false; cells.append([1, p, "跳到最高"])
+	p = FrogArt.Pose.new(); p.hop = -1.0; p.lift = 18.0; p.squash = Vector2(1.04, 0.95); p.shadow = false; cells.append([2, p, "往下落 张腿"])
+	p = FrogArt.Pose.new(); p.hop = 1.0; p.lift = 18.0; p.squash = Vector2(0.94, 1.08); p.shadow = false; cells.append([3, p, "紫 起跳"])
+	p = FrogArt.Pose.new(); cells.append([3, p, "紫 站姿（新）"])
+	p = FrogArt.Pose.new(); p.walk = 0.9; p.walk_amt = 1.0; cells.append([3, p, "紫 走路"])
+	p = FrogArt.Pose.new(); p.happy = 1.0; cells.append([3, p, "紫 开心"])
 	var per_row := 7
 	for i in cells.size():
 		var cell: Array = cells[i]
 		var col := i % per_row
 		var row := i / per_row
-		var base := Vector2(95 + col * 182, 300 + row * 360)
+		var base := Vector2(95 + col * 182, 215 + row * 250)
 		c.draw_line(base + Vector2(-80, 0), base + Vector2(80, 0), Color(0.75, 0.78, 0.82, 0.6), 1.0)
 		_arts[int(cell[0])].draw(c, base, u, cell[1], 1.0)
 		_label(c, base + Vector2(0, 34), String(cell[2]), Color("5a6470"), 12)

@@ -43,6 +43,7 @@ var frozen := false                     # 钉在原地（拔河）：不走、�
 var happy := false                      # 过关时开心（睁大眼、小半圆张嘴、原地小跳）
 var auto_blink := true                  # 随机眨眼（截图验收时关掉，免得正好拍到眨眼那一帧）
 var on_floor_cached := false
+var last_ground := Vector2.ZERO          # 最近一次稳稳站在实心地面上的位置（没人控制的蛙跟上来时落脚用）
 var _coyote := 0.0
 var _jump_buffer := 0.0
 var _carriers: Array[Frog] = []         # 现在站在“我”头上的蛙（manager 维护）
@@ -107,6 +108,13 @@ func tick(delta: float) -> Vector2:
 
 	move_and_slide()
 	on_floor_cached = is_on_floor()
+	if on_floor_cached:
+		for i in get_slide_collision_count():
+			var c := get_slide_collision(i)
+			if c.get_normal().y < -0.7 and c.get_collider() is Block:
+				last_ground = global_position
+				break
+	_push_props()
 	if ability:
 		ability.post_move(delta)
 	if absf(input.move.x) > 0.1 and control_scale > 0.05:
@@ -180,6 +188,16 @@ func _decay_visuals(delta: float) -> void:
 	blink = maxf(0.0, blink - delta)
 	if auto_blink and randf() < 0.004 and blink <= 0.0:
 		blink = 0.12                    # 眨眼：眼皮下盖的短暂一下
+
+
+## 走着撞到果子就把它推着滚（CharacterBody2D 不会自己推刚体）
+func _push_props() -> void:
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		var rb := c.get_collider() as RigidBody2D
+		var n := c.get_normal()
+		if rb and absf(n.x) > 0.5 and input.move.x * -n.x > 0.2 and control_scale > 0.05:
+			rb.apply_central_impulse(Vector2(-n.x * 9.0, 0.0))
 
 
 func launch(impulse: Vector2, toss := 0.45) -> void:
@@ -279,7 +297,7 @@ func draw_pose() -> FrogArt.Pose:
 		else:
 			var st := clampf(-velocity.y / 900.0, -0.5, 0.6)      # 起跳拉长、下落压扁一点
 			sq = Vector2(sq.x * (1.0 - 0.1 * st), sq.y * (1.0 + 0.14 * st))
-			p.arms_up = clampf(-velocity.y / 700.0, 0.0, 0.7)
+			p.hop = clampf(-velocity.y / 500.0, -1.0, 1.0)        # 青蛙跳：往上蹬腿、往下张腿，手不动
 	p.squash = sq
 	p.look = Vector2(_look.x * facing, -_look.y)
 	p.blink = 1.0 if blink > 0.0 else 0.0

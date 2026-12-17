@@ -14,6 +14,7 @@ var frogs: Array[Frog] = []
 var router: InputRouter
 var title := "森林 · 原型试炼"
 var subtitle := "四只蛙一起，把蛋找回来"
+var has_next := true
 var banner := ""
 var _draw_node: Control
 var _banner_t := 0.0
@@ -162,8 +163,8 @@ func _draw_help(ci: Control, vp: Vector2) -> void:
 		["键盘1", "WASD 移动/瞄准  J 或 空格 跳  K 能力"],
 		["键盘2", "方向键 移动/瞄准  小键盘1 或 . 跳  小键盘2 或 / 能力"],
 		["手柄", "左摇杆 移动/瞄准  A 跳  X / B / RB 能力"],
-		["切换", "1~4 / 7~0：键盘1 / 键盘2 去控制第几只蛙"],
-		["其他", "R 重开  F2 / F4 切 2 人 / 4 人难度  F1 关闭"],
+		["换蛙", "Q / 小键盘3 / 手柄Y：换到没人控制的蛙；1~4、7~0 直接选"],
+		["其他", "R 重开  Esc 选关  F2/F3/F4 切 2/3/4 人难度  F1 关闭"],
 	]
 	var y := r.position.y + 52.0
 	for row: Array in rows:
@@ -262,4 +263,5 @@ func _draw_banner(ci: Control, vp: Vector2) -> void:
 	for i in frogs.size():
 		var hop := 2.0 if int(_banner_t * 6.0 + i) % 2 == 0 else 0.0
 		_head(ci, i, c + Vector2(-122 + i * 62, -22 - hop), 2, true)
-	_text(ci, Vector2(r.position.x, r.end.y - 10), "按 R 再玩一次", Palette.INK_SOFT, FS, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	var tip := "回车 / A 下一关    R 再玩一次    Esc 选关" if has_next else "R 再玩一次    Esc 回选关"
+	_text(ci, Vector2(r.position.x, r.end.y - 10), tip, Palette.INK_SOFT, FS, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)

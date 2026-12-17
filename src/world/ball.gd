@@ -48,5 +48,19 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+var _reset := false
+
+
+## 果子掉进荆棘 / 掉出关卡：回到它一开始的位置（不然这关就卡死了）
+func reset() -> void:
+	_reset = true
+
+
 func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
-	rotation = state.transform.get_rotation()
+	var home: Vector2 = get_meta("respawn", Vector2.ZERO)
+	# 注意：这里不能再写节点的 rotation / position，否则会把刚设好的 state.transform 覆盖回去
+	if home != Vector2.ZERO and (_reset or state.transform.origin.y > home.y + 1400.0):
+		_reset = false
+		state.transform = Transform2D(0.0, home)
+		state.linear_velocity = Vector2.ZERO
+		state.angular_velocity = 0.0
