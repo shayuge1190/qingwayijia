@@ -40,7 +40,8 @@ var blink := 0.0
 var active := true                      # 被吞进肚子时 false：不动、不画、不碰撞
 var external_lock := false              # 被别的系统接管（拔河/被吞/被叼住）时，自身能力不触发
 var frozen := false                     # 钉在原地（拔河）：不走、不跳、不受重力，位置由接管方设置
-var happy := false                      # 过关时眯眼笑
+var happy := false                      # 过关时开心（睁大眼、小半圆张嘴、原地小跳）
+var auto_blink := true                  # 随机眨眼（截图验收时关掉，免得正好拍到眨眼那一帧）
 var on_floor_cached := false
 var _coyote := 0.0
 var _jump_buffer := 0.0
@@ -177,8 +178,8 @@ func _decay_visuals(delta: float) -> void:
 		puff = move_toward(puff, 0.0, delta * 4.0)
 		mouth_open = move_toward(mouth_open, 0.0, delta * 6.0)
 	blink = maxf(0.0, blink - delta)
-	if randf() < 0.004 and blink <= 0.0:
-		blink = 0.12
+	if auto_blink and randf() < 0.004 and blink <= 0.0:
+		blink = 0.12                    # 眨眼：眼皮下盖的短暂一下
 
 
 func launch(impulse: Vector2, toss := 0.45) -> void:
@@ -194,14 +195,14 @@ func set_swallowed(state: bool) -> void:
 		_shape.set_deferred("disabled", state)
 
 
-## 头顶中心的世界坐标（叠罗汉/载人用）：取画面上眼鼓包的顶，站上去不会陷进去
+## 头顶中心的世界坐标（叠罗汉/载人用）：取画面上眼包的顶，站上去不会陷进去
 func head_point() -> Vector2:
-	return global_position + Vector2(0, FrogSprite.top_local_y(kind, squash, puff))
+	return global_position + _art().top_point(FEET, Palette.FROG_UNIT, base_pose())
 
 
 ## 嘴的世界坐标（舌头从这里出来）
 func mouth_world() -> Vector2:
-	return global_position + FrogSprite.mouth_local(kind, squash, puff, facing)
+	return global_position + _art().mouth_point(FEET, Palette.FROG_UNIT, base_pose())
 
 
 ## 这个位置能不能放下一只蛙：不和地形重叠，而且脚下踩得到地
@@ -228,44 +229,88 @@ func body_radii() -> Vector2:
 
 
 
-# ───────────────────────── 绘制（委托给 FrogArt） ─────────────────────────
+# ───────────────────────── 绘制（矢量 FrogArt） ─────────────────────────
 
-var sprite: FrogSprite
+## 本地坐标里的脚底中心（碰撞盒底边）：FrogArt 的原点
+const FEET := Vector2(0, RADIUS_Y)
+
+var art: FrogArt
 var _prev_on_floor := true
 var _air_peak_vy := 0.0
 var _look := Vector2(1, 0)
 
 
+func _art() -> FrogArt:
+	if art == null or art.kind != kind:
+		art = FrogArt.new(kind)
+	return art
+
+
+## 物理要用的“基础姿态”（不含走路颠、呼吸这些纯装饰）：头顶和嘴的位置按它算
+func base_pose() -> FrogArt.Pose:
+	var p := FrogArt.Pose.new()
+	p.squash = squash
+	p.facing = facing
+	match kind:
+		Kind.BLUE:
+			p.mouth_open = mouth_open       # 吞 / 吐的一瞬间嘴张到最大
+			p.cheek_puff = puff             # 含着东西：鼓腮
+		Kind.PURPLE:
+			p.inflate = puff                # 充气成气球
+	return p
+
+
+## 把游戏状态翻译成 FrogArt 的参数（全部动作都是同一套形状的参数变形）
+func draw_pose() -> FrogArt.Pose:
+	var p := base_pose()
+	var t := Time.get_ticks_msec() / 1000.0
+	p.time = t
+	var busy := ability != null and ability.is_busy()
+	var sq := squash
+	if not frozen and not busy:
+		if on_floor_cached:
+			var speed := absf(velocity.x)
+			if speed > 40.0:
+				p.walk = t * 14.0 + kind
+				p.walk_amt = clampf(speed / MOVE_SPEED, 0.35, 1.0)
+			else:
+				var br := sin(t * 2.4 + kind * 0.9) * 0.5 + 0.5     # 呼吸：很轻的一起一伏
+				sq = Vector2(sq.x * (1.0 + 0.012 * br), sq.y * (1.0 - 0.02 * br))
+		else:
+			var st := clampf(-velocity.y / 900.0, -0.5, 0.6)      # 起跳拉长、下落压扁一点
+			sq = Vector2(sq.x * (1.0 - 0.1 * st), sq.y * (1.0 + 0.14 * st))
+			p.arms_up = clampf(-velocity.y / 700.0, 0.0, 0.7)
+	p.squash = sq
+	p.look = Vector2(_look.x * facing, -_look.y)
+	p.blink = 1.0 if blink > 0.0 else 0.0
+	p.wind = clampf(velocity.length() / 900.0, 0.0, 1.0)
+	p.shadow = on_floor_cached
+	if happy:
+		p.happy = 1.0
+		p.lift = absf(sin(t * 7.0 + kind)) * 6.0               # 开心：原地小跳
+	if kind != Kind.BLUE and mouth_open > 0.2:
+		p.happy = 1.0                                           # 张开小嘴（舌头蓄力等）
+	if kind == Kind.PINK and busy:
+		p.look = Vector2(0, 1)                                  # 蓄力：睁大眼往上看
+	var tongue := ability as TongueAbility
+	if tongue and tongue.tongue_visible():
+		var tip := to_local(tongue.tip_world())
+		var ang := atan2(-(tip - FEET).y, (tip - FEET).x * facing)
+		var lean_k := 0.16 if tongue.state != TongueAbility.State.TUG else -0.12   # 拔河时往后仰
+		p.lean = lean_k * maxf(0.0, cos(ang))
+		if tongue.state == TongueAbility.State.ZIP:
+			p.wind = 1.0
+		var m := _art().mouth_point(FEET, Palette.FROG_UNIT, p)
+		var v := tip - m
+		p.tongue_len = v.length() / (Palette.FROG_UNIT * float(Palette.FROG_SIZE[kind]))
+		p.tongue_angle = atan2(-v.y, v.x * facing)
+	return p
+
+
 func _draw() -> void:
 	if not active:
 		return
-	if sprite == null:
-		sprite = FrogSprite.new(kind)
-	var sq := squash
-	var busy := ability != null and ability.is_busy()
-	var t := Time.get_ticks_msec() / 1000.0
-	if not frozen and not busy:
-		if on_floor_cached:
-			if absf(velocity.x) > 40.0:
-				# 走路：两帧一蹦一蹦
-				if int(t * 9.0 + kind) % 2 == 0:
-					sq = Vector2(sq.x * 1.04, sq.y * 0.9)
-			elif int(t * 1.5 + kind * 0.4) % 2 == 0:
-				sq = Vector2(sq.x * 1.02, sq.y * 0.94)       # 呼吸
-		else:
-			var st := clampf(-velocity.y / 900.0, -0.5, 0.6)
-			sq = Vector2(sq.x * (1.0 - 0.1 * st), sq.y * (1.0 + 0.14 * st))
-	var look := Vector2i.ZERO
-	if _look.x > 0.5:
-		look.x = 1
-	elif _look.x < -0.5:
-		look.x = -1
-	if _look.y > 0.5:
-		look.y = 1
-	elif _look.y < -0.5:
-		look.y = -1
-	var tex := sprite.texture(sq, puff, mouth_open, look, blink > 0.0, happy, int(facing))
-	draw_texture_rect(tex, FrogSprite.local_rect(), false)
+	_art().draw(self, FEET, Palette.FROG_UNIT, draw_pose(), FrogArt.screen_scale_of(self))
 	if ability:
 		ability.queue_redraw()
 

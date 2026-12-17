@@ -4,7 +4,7 @@
 
 - **引擎**：Godot 4.8（GL Compatibility 渲染，方便导出 Windows / 上架 Steam）
 - **联机规划**：GodotSteam（大厅 + P2P，房主当主机判定物理，客户端只发输入）
-- **美术**：全部代码生成的像素图，不用任何贴图素材
+- **美术**：全部代码绘制，不用任何贴图素材（角色是矢量“麻薯圆团”青蛙，地形 / 机关 / 字是像素块风格）
 
 ![游戏画面](design/shot_01_start.png)
 
@@ -64,22 +64,32 @@
 
 ## 美术
 
-截图都是游戏真实渲染（640×360 像素画面按 2 倍放大），在 [`design/`](design/)：
+截图都是 Godot 真实渲染（1280×720 窗口），在 [`design/`](design/)：
 
 | | |
 |---|---|
-| ![角色](design/characters.png) | ![拔河](design/shot_02_tug.png) |
-| ![舌头飞过峡谷](design/shot_04_zip.png) | ![过关](design/shot_07_win.png) |
+| ![四蛙站姿](design/frogs_1_stand.png) | ![四个动作](design/frogs_2_actions.png) |
+| ![拔河](design/shot_02_tug.png) | ![过关](design/shot_07_win.png) |
 
-**风格**：参考 PICO PARK 的风格规律，但不搬它的角色、关卡和素材（猫换成我们自己的青蛙一家）：
+### 角色（按《青蛙找蛋-角色设计参考-20261217》）
+
+`src/frog/frog_art.gd`（画法）+ `src/core/palette.gd` 的「四只青蛙」一段（造型参数）。
+
+- **一套形状**：四只蛙共用一个“麻薯圆团”身体（宽 76、高 70，头顶两个小眼包，底部略平）。轮廓是右半边 5 段三次贝塞尔点列、镜像成闭合多边形，**不用椭圆公式凑身体、不逐像素上色**。设计单位是 96×96 画布、脚底为原点。
+- **靠配饰和粉彩色区分**：绿爸 `#8FE3A8` 大一号、双叶芽苗 + 橙围巾（右侧打结、垂一角）+ 粗眉；粉妈 `#FFB3C7` 头顶右侧五瓣黄花 + 三根睫毛 + ω 嘴；蓝老大 `#5FC4F0` 泳镜推到额头 + 默认张着大笑嘴；紫老二 `#C4A6E8` 0.9 倍、右侧星星发夹、半睁眼、腮帮更鼓。描边统一 `#22303C`。
+- **动作全是参数**：`squash`（粉妈蓄力 1.4/0.5）、`inflate`（紫老二变气球：身体插值到另一套近正圆的贝塞尔点、脚悬空晃）、`mouth_open`（蓝老大吞吐：嘴占满下半身、身体鼓 1.1 倍）、`tongue_len / tongue_angle`（绿爸舌头：粉色粗线 + 圆头 + 粘点）、`blink`、`cheek_puff`、`happy`、`walk`、`lean`、`wind`……不为单个动作另画身体。持续表情一律睁大眼、瞳孔上移；只有眨眼是眼皮下盖的短暂一下，没有弧线闭眼。
+- **对照图**：`scenes/tests/frog_sheet.tscn` 按定版参考图的 1024×768 版式渲染（2 倍超采样再缩小）：
+  `frogs_1_stand.png` 四蛙站姿（参考图上排）、`frogs_2_actions.png` 四个动作（参考图下排）、`frogs_3_states.png` 眨眼 / 开心 / 走路 / 过渡帧、`frogs_4_ingame_size.png` 游戏里的真实像素大小 + 四蛙同色去色（不看颜色只看配饰也分得清）。
+- **游戏里**：1 设计单位 = 0.68 世界单位（1280×720 下青蛙约 50~65 像素高）。画面用 `canvas_items` 拉伸，按窗口分辨率渲染，矢量青蛙不糊；兼容渲染器的 2D 没有 MSAA，所以色块边缘额外描一圈 1 像素抗锯齿线。HUD 头像、关卡提示里的小青蛙和游戏里是同一套代码。
+
+### 场景风格
+
+参考 PICO PARK 的风格规律，但不搬它的角色、关卡和素材（猫换成我们自己的青蛙一家）：
 
 1. **大面积留白**：背景是一种很浅的纯色，什么都不画。
 2. **地形只用一种饱和色**，不描边、不加纹理，角上切两个像素的台阶圆角（每个世界换一种色：森林 = 叶绿）。
-3. **角色小而亮**：浅色身体 + 同色系深一档的 1 像素描边 + 黑豆眼。
-4. **机关用少数强调色**，开关和它控制的门同色（红按钮开红门、橙按钮开橙门）。光滑石头是浅灰蓝带斜纹。
-5. **整屏像素化**：640×360 基准画面整数倍放大、最近邻采样；镜头固定 0.5 倍，1 个屏幕像素 = 2 个世界单位，像素不会糊也不会抖。
-
-**角色**（`src/frog/frog_sprite.gd`）：圆身体 + 坐在头顶的两颗大白眼球（完整描边、3×3 大瞳孔、一颗高光）+ U 形笑嘴 + 腮红 + 两只圆脚，纯平涂（本色 + 同色系深色描边）。按参数逐像素生成后缓存，挤压、鼓气、张嘴、眨眼、看向都直接重画像素图。一家人靠颜色、体型和小配饰区分：绿爸最大、戴红领结；粉妈头顶小黄花；蓝老大红围巾；紫老二最小、眼睛显得最大、头顶一株小芽。HUD 头像和游戏里是同一套代码。造型是三种上色方案并排比较后选的（`design/styles.png`）。
+3. **机关用少数强调色**，开关和它控制的门同色（红按钮开红门、橙按钮开橙门）。光滑石头是浅灰蓝带斜纹。
+4. **地形、机关、HUD、字是像素块风格**：640×360 基准坐标、对齐 2 单位格子；镜头固定 0.5 倍。
 
 **字体**：随包附带开源像素字体 **Fusion Pixel 12px 简中**（`assets/fonts/`，SIL Open Font License 1.1，可商用；许可证见 `assets/fonts/OFL.txt` 和 `assets/fonts/LICENSES/`）。只用 12 / 24 像素字号，保证清晰。
 
@@ -88,12 +98,12 @@
 ## 工程结构
 
 ```
-project.godot                  项目配置（640x360 像素画面，主场景 = 测试关）
+project.godot                  项目配置（640x360 基准坐标、canvas_items 拉伸，主场景 = 测试关）
 assets/fonts/                  Fusion Pixel 字体 + 许可证
-design/                        真实渲染截图（.gdignore：不导入游戏）
+design/                        真实渲染截图 / 角色对照图（.gdignore：不导入游戏）
 scenes/
   levels/test_level.tscn       测试关入口
-  tests/                       behavior / balloon / mechanics / art_gallery 测试场景
+  tests/                       behavior / balloon / mechanics / frog_sheet 测试场景
 src/
   core/
     palette.gd                 全局配色 / 字体规范（风格规则写在文件顶部）
@@ -105,8 +115,8 @@ src/
     coop_camera.gd             合作镜头：固定 0.5 倍，跟着整队
     sfx.gd layers.gd game_config.gd
   frog/
-    frog.gd                    青蛙本体（物理、钉住、形变、落地尘土）
-    frog_sprite.gd             青蛙像素图生成器（游戏和 HUD 共用）
+    frog.gd                    青蛙本体（物理、钉住、形变、落地尘土；把游戏状态翻译成 FrogArt 参数）
+    frog_art.gd                矢量青蛙（贝塞尔身体 + 配饰 + 参数化动作；游戏、HUD、提示共用）
     ability.gd tug_contest.gd  能力基类 / 拔河
     abilities/                 四个能力：tongue / charge_jump / swallow / balloon
   world/
@@ -115,7 +125,7 @@ src/
     scenic_background.gd       纯色背景
   ui/hud.gd                    HUD：左下玩家列表、F1 说明、开场标题、拔河条、过关横幅
   levels/level.gd test_level.gd
-  tests/                       smoke_bot / behavior / balloon / mechanics / art_gallery / shot_director
+  tests/                       smoke_bot / behavior / balloon / mechanics / frog_sheet / shot_director
 ```
 
 ### 为联机期做的设计
@@ -154,8 +164,8 @@ godot --headless --path . scenes/tests/mechanics_test.tscn
 
 # 美术截图（需要能开窗口的环境）：按预设机位摆好四蛙截图到指定目录
 godot --path . -- --shot-dir=/绝对路径/输出目录
-# 角色画廊：四蛙放大展示各姿态
-godot --path . scenes/tests/art_gallery.tscn
+# 角色对照图：stand = 四蛙站姿 / actions = 四个动作 / states = 其余参数状态 / small = 游戏里的真实大小
+godot --path . scenes/tests/frog_sheet.tscn -- --sheet=stand --shot-dir=/绝对路径/输出目录
 ```
 
 > 原型期的最终验收是**人去玩**：四个能力是否好玩、互相坑的名场面出不出来。自测只保证「能加载、能模拟、接线没断」，不替代试玩。

@@ -8,7 +8,7 @@ extends Node2D
 @export var sub := ""
 @export var frog_kind := -1
 
-var _sprite: FrogSprite
+var _art: FrogArt
 
 
 func _set_text(v: String) -> void:
@@ -19,7 +19,7 @@ func _set_text(v: String) -> void:
 func _ready() -> void:
 	z_index = -1
 	if frog_kind >= 0:
-		_sprite = FrogSprite.new(frog_kind)
+		_art = FrogArt.new(frog_kind)
 	queue_redraw()
 
 
@@ -28,16 +28,17 @@ func _draw() -> void:
 	var lines := 1 if sub == "" else 2
 	var tw := maxf(Px.text_width(text), Px.text_width(sub) if sub != "" else 0.0)
 	var icon_w := 0.0
-	if _sprite:
+	if _art:
 		icon_w = 56.0
 	var total := icon_w + tw
 	var x0 := -total * 0.5
 	var y_top := -line_h * lines
-	if _sprite:
-		var tex := _sprite.texture(Vector2.ONE, 0.0, 0.0, Vector2i(1, 0), false, false, 1)
-		var r := FrogSprite.local_rect()
-		# 让小青蛙的脚踩在文字块底边
-		draw_texture_rect(tex, Rect2(Vector2(x0 - 34.0, -Frog.RADIUS_Y) + r.position + Vector2(r.size.x * 0.5, 0), r.size), false)
+	if _art:
+		# 小青蛙（游戏里的 0.75 倍）脚踩文字块底边，眼睛看向文字
+		var p := FrogArt.Pose.new()
+		p.look = Vector2(1, 0)
+		p.shadow = false
+		_art.draw(self, Vector2(x0 + 22.0, 0.0), Palette.FROG_UNIT * 0.75, p, FrogArt.screen_scale_of(self))
 	var tx := x0 + icon_w
 	Px.text(self, Vector2(tx, y_top + 24.0), text, Palette.TERRAIN_DARK)
 	if sub != "":

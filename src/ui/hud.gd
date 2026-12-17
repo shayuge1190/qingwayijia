@@ -19,7 +19,7 @@ var _draw_node: Control
 var _banner_t := 0.0
 var _t := 0.0
 var _help := false
-var _sprites: Array[FrogSprite] = []
+var _arts: Array[FrogArt] = []
 
 
 func setup(frog_list: Array[Frog], input_router: InputRouter) -> void:
@@ -27,7 +27,7 @@ func setup(frog_list: Array[Frog], input_router: InputRouter) -> void:
 	router = input_router
 	layer = 10
 	for f in frogs:
-		_sprites.append(FrogSprite.new(f.kind))
+		_arts.append(FrogArt.new(f.kind))
 	_draw_node = Control.new()
 	_draw_node.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_draw_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -107,13 +107,13 @@ func _tw(s: String, size := FS) -> float:
 	return Palette.font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
-## 青蛙头像：从像素小人上裁出脸那一块，按 scale 整数放大
-func _head(ci: Control, idx: int, pos: Vector2, scale := 1, happy := false, full := false) -> void:
-	var sp: FrogSprite = _sprites[idx]
-	var tex := sp.texture(Vector2.ONE, 0.0, 0.0, Vector2i(0, 0), false, happy, 1)
-	# 头像：裁出眼球顶到嘴下面那一块（像素小人画布 60x56，青蛙在中下部）
-	var src := Rect2(16, 22, 28, 20) if not full else Rect2(14, 20, 32, 30)
-	ci.draw_texture_rect_region(tex, Rect2(pos.round(), src.size * scale), src)
+## 青蛙小像：矢量 FrogArt 整只画进 28x20 的格子（scale 倍），脚踩格子底边
+func _head(ci: Control, idx: int, pos: Vector2, scale := 1, happy := false) -> void:
+	var p := FrogArt.Pose.new()
+	p.shadow = false
+	p.happy = 1.0 if happy else 0.0
+	p.look = Vector2(0.35, 0.15)
+	_arts[idx].draw(ci, pos + Vector2(14, 20) * scale, 0.22 * scale, p, FrogArt.screen_scale_of(ci))
 
 
 # ───────── 左下：玩家列表 ─────────

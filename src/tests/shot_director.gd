@@ -112,6 +112,8 @@ func _next() -> void:
 		f.global_position = Vector2(float(s.x) + float(xs[i]), gy - Frog.RADIUS_Y - 1.0)
 		f.velocity = Vector2.ZERO
 		f.facing = 1.0
+		f.auto_blink = false          # 截图不拍随机眨眼那一帧
+		f.blink = 0.0
 	if s.has("stack"):
 		var top: Frog = level.frogs[s.stack[0]]
 		var bottom: Frog = level.frogs[s.stack[1]]
@@ -143,8 +145,11 @@ func _physics_process(_delta: float) -> void:
 func _capture() -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
-	# 画面是 640x360 的像素图，按 2 倍最近邻放大保存，方便在 GitHub 上看
-	img.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	# canvas_items 拉伸：画面已经按窗口分辨率（1280x720）渲染，矢量青蛙是清晰的，直接存；
+	# 万一窗口比 1280 小（无头环境等），才按最近邻放大到 1280 宽方便看
+	if img.get_width() < 1280:
+		var k := int(ceil(1280.0 / img.get_width()))
+		img.resize(img.get_width() * k, img.get_height() * k, Image.INTERPOLATE_NEAREST)
 	var path := "%s/%s.png" % [out_dir, _shots[_idx].name]
 	img.save_png(path)
 	print("[SHOT] saved ", path)

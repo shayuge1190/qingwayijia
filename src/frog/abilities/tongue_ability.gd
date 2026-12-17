@@ -209,6 +209,15 @@ func _begin_retract() -> void:
 	state = State.RETRACT
 
 
+## 舌头伸在外面吗（FrogArt 按 tip_world() 画舌头：粉色粗线 + 圆头 + 粘点）
+func tongue_visible() -> bool:
+	return state in [State.EXTEND, State.ZIP, State.PROP, State.TUG, State.RETRACT] and _len > 1.0
+
+
+func tip_world() -> Vector2:
+	return _tip_world()
+
+
 func _tip_world() -> Vector2:
 	match state:
 		State.ZIP:
@@ -283,9 +292,4 @@ func _draw() -> void:
 		var tip := (from + _aim * reach).snapped(Vector2(2, 2))
 		draw_rect(Rect2(tip - Vector2(6, 6), Vector2(12, 12)), Palette.TONGUE_TIP, false, 2.0)
 		return
-	if state == State.IDLE:
-		return
-	var tip2 := to_local(_tip_world())
-	# 舌头：2 像素粗的粉色带子 + 圆圆的舌尖
-	draw_line(from, tip2, Palette.TONGUE, 4.0, false)
-	draw_circle(tip2, 5.0, Palette.TONGUE_TIP, true, -1.0, false)
+	# 伸出去的舌头由 FrogArt 画（Frog.draw_pose 里传 tongue_len / tongue_angle）
