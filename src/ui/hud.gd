@@ -111,7 +111,8 @@ func _tw(s: String, size := FS) -> float:
 func _head(ci: Control, idx: int, pos: Vector2, scale := 1, happy := false, full := false) -> void:
 	var sp: FrogSprite = _sprites[idx]
 	var tex := sp.texture(Vector2.ONE, 0.0, 0.0, Vector2i(0, 0), false, happy, 1)
-	var src := Rect2(16, 26, 28, 18) if not full else Rect2(14, 22, 32, 28)
+	# 头像：裁出眼球顶到嘴下面那一块（像素小人画布 60x56，青蛙在中下部）
+	var src := Rect2(16, 22, 28, 20) if not full else Rect2(14, 20, 32, 30)
 	ci.draw_texture_rect_region(tex, Rect2(pos.round(), src.size * scale), src)
 
 
@@ -119,7 +120,7 @@ func _head(ci: Control, idx: int, pos: Vector2, scale := 1, happy := false, full
 
 func _draw_players(ci: Control, vp: Vector2) -> void:
 	var n := frogs.size()
-	var row_h := 18.0
+	var row_h := 20.0
 	var w := 0.0
 	var lines: Array[String] = []
 	for i in n:
@@ -138,8 +139,8 @@ func _draw_players(ci: Control, vp: Vector2) -> void:
 		var a := 1.0 if f.input.connected else 0.55
 		_head(ci, i, Vector2(r.position.x + 3, y))
 		var name: String = Palette.FROG_NAMES[f.kind]
-		_text(ci, Vector2(r.position.x + 36, y + 13), name, Palette.with_alpha(Palette.FROG_LINE[f.kind], a))
-		_text(ci, Vector2(r.position.x + 36 + _tw(name) + 6, y + 13), lines[i], Palette.with_alpha(Palette.INK, 0.85 * a))
+		_text(ci, Vector2(r.position.x + 36, y + 14), name, Palette.with_alpha(Palette.FROG_LINE[f.kind], a))
+		_text(ci, Vector2(r.position.x + 36 + _tw(name) + 6, y + 14), lines[i], Palette.with_alpha(Palette.INK, 0.85 * a))
 
 
 # ───────── 右上：帮助 ─────────

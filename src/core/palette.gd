@@ -16,10 +16,14 @@ const TERRAIN_DARK := Color("3c9450")
 const SLIPPERY := Color("a7bdd3")           # 光滑石头：舌头粘不住
 const SLIPPERY_SHINE := Color("dbe7f2")
 
-# ───────── 四只青蛙：身体 / 描边 / 肚皮 ─────────
-const FROG_BODY := [Color("9ee88b"), Color("ffabd6"), Color("8fcbff"), Color("c8a7ff")]
-const FROG_LINE := [Color("4e9b45"), Color("c25f97"), Color("3d7fc2"), Color("7b58c4")]
-const FROG_BELLY := [Color("e2fad2"), Color("ffe1f0"), Color("dcefff"), Color("efe4ff")]
+# ───────── 四只青蛙：描边 / 暗面 / 本色 / 亮面 / 肚皮 / 腮红 ─────────
+# 暗面往蓝紫偏、亮面往黄偏（像素画常用的“色相偏移”），比单纯加深减淡好看
+const FROG_LINE := [Color("2e7a3e"), Color("a3407b"), Color("2b5ea6"), Color("5a3da6")]
+const FROG_SHADE := [Color("5fbd5f"), Color("ec74ae"), Color("4f9de9"), Color("9672e8")]
+const FROG_BODY := [Color("94e37d"), Color("ffa3d0"), Color("86c8ff"), Color("c3a1ff")]
+const FROG_LIGHT := [Color("cdf6a1"), Color("ffd4ea"), Color("c6e8ff"), Color("e4d5ff")]
+const FROG_BELLY := [Color("ecfbd8"), Color("ffeaf4"), Color("e2f3ff"), Color("f3ecff")]
+const FROG_CHEEK := [Color("ff8fb0"), Color("ef4f8a"), Color("ff8fb0"), Color("ff8fb0")]
 const FROG_NAMES := ["绿爸", "粉妈", "蓝老大", "紫老二"]
 const FROG_ABILITY := ["舌头", "蓄力跳", "吞吐", "气球"]
 const EYE := Color("1f1a26")
